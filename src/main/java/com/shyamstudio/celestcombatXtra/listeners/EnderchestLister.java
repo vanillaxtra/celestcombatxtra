@@ -16,6 +16,7 @@ import org.bukkit.inventory.ItemStack;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
 import com.shyamstudio.celestcombatXtra.CelestCombatXtra;
+import com.shyamstudio.celestcombatXtra.configs.DedicatedModuleMaterials;
 import com.shyamstudio.celestcombatXtra.configs.RestrictionConfigPaths;
 import com.shyamstudio.celestcombatXtra.combat.CombatManager;
 import com.shyamstudio.celestcombatXtra.language.MessageService;
@@ -145,11 +146,21 @@ public class EnderchestLister implements Listener {
     }
 
     private boolean isItemDisabledInCombat(Material material) {
+        if (DedicatedModuleMaterials.hasDedicatedModule(material)) {
+            return false;
+        }
         String root = RestrictionConfigPaths.itemRestrictionsRoot(plugin.getConfig());
-        if (!plugin.getConfig().getBoolean(root + ".disabled_items.enabled", true)) return false;
+        if (!plugin.getConfig().getBoolean(root + ".enabled", false)) {
+            return false;
+        }
         List<String> disabled = plugin.getConfig().getStringList(root + ".disabled_items.items");
-        if (disabled.isEmpty()) disabled = plugin.getConfig().getStringList(root + ".disabled_items");
-        if (disabled == null || disabled.isEmpty()) return false;
+        if (disabled.isEmpty()) {
+            disabled = plugin.getConfig().getStringList(root + ".disabled_items");
+        }
+        disabled = DedicatedModuleMaterials.filterDisabledItemNames(disabled, null);
+        if (disabled.isEmpty()) {
+            return false;
+        }
         String matName = material.name();
         for (String d : disabled) {
             if (d != null && (matName.equalsIgnoreCase(d) || matName.contains(d.toUpperCase(Locale.ROOT)))) {
@@ -164,7 +175,7 @@ public class EnderchestLister implements Listener {
     }
 
     private boolean isRegearingEnabled() {
-        return plugin.getConfig().getBoolean(regearingRoot() + ".enabled", true);
+        return isBlockEnderchestEnabled() || isBlockShulkerBoxesEnabled() || isBlockBundleAccessEnabled();
     }
 
     private boolean isBlockEnderchestEnabled() {

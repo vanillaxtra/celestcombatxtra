@@ -28,6 +28,10 @@ public class TimeFormatter {
             "(?:(\\d+)y)?_?(?:(\\d+)mo)?_?(?:(\\d+)w)?_?(?:(\\d+)d)?_?(?:(\\d+)h)?_?(?:(\\d+)m)?_?(?:(\\d+)s)?",
             Pattern.CASE_INSENSITIVE);
 
+    // Pattern for decimal time: 0.5s, 1.5m (seconds, minutes, hours, days only)
+    private static final Pattern DECIMAL_TIME_PATTERN = Pattern.compile(
+            "(\\d+\\.\\d+)([smhd])", Pattern.CASE_INSENSITIVE);
+
     // Pattern for simple time format: 5s, 10m, etc.
     private static final Pattern SIMPLE_TIME_PATTERN = Pattern.compile(
             "(\\d+)([smhdwmoy])", Pattern.CASE_INSENSITIVE);
@@ -134,11 +138,30 @@ public class TimeFormatter {
     public long parseTimeToTicks(String timeString, long defaultValue) {
         timeString = timeString.trim();
 
+        if (timeString.endsWith("ms")) {
+            try {
+                long ms = Long.parseLong(timeString.substring(0, timeString.length() - 2).trim());
+                return Math.max(1L, ms / 50L);
+            } catch (NumberFormatException ignored) {
+                return defaultValue;
+            }
+        }
+
         // Try parsing as a direct number
         try {
             return Long.parseLong(timeString);
         } catch (NumberFormatException ignored) {
             // Not a direct number, continue with time format parsing
+        }
+
+        // Decimal shorthand: 0.5s, 1.5m, 2.25h (rounded to the nearest tick, at least 1)
+        Matcher decimalMatcher = DECIMAL_TIME_PATTERN.matcher(timeString);
+        if (decimalMatcher.matches()) {
+            double value = Double.parseDouble(decimalMatcher.group(1));
+            Long multiplier = TIME_UNIT_MULTIPLIERS.get(decimalMatcher.group(2).toLowerCase());
+            if (multiplier != null) {
+                return Math.max(1L, Math.round(value * multiplier));
+            }
         }
 
         // Try complex format first: 1y_2mo_3w_4d_5h_6m_7s

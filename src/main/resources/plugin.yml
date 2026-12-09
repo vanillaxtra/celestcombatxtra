@@ -46,3 +46,9 @@ permissions:
   celestcombatxtra.bypass.dimension_change:
     description: Bypass combat dimension-change restrictions
     default: op
+  celestcombatxtra.bypass.mounting:
+    description: Bypass the no-riding rule while combat-tagged
+    default: op
+  celestcombatxtra.bypass.poi:
+    description: Bypass POI forced-combat zones
+    default: op

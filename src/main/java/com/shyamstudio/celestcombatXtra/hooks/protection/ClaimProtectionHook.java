@@ -634,7 +634,7 @@ public abstract class ClaimProtectionHook implements Listener {
 
         } catch (IllegalArgumentException e) {
             plugin.getLogger().warning("Invalid barrier material '" + materialName + "' in config. Using BLUE_STAINED_GLASS instead.");
-            plugin.getLogger().warning("Valid materials can be found at: https://jd.papermc.io/paper/26.2/org/bukkit/Material.html");
+            plugin.getLogger().warning("Valid materials can be found at: https://jd.papermc.io/paper/26.4/org/bukkit/Material.html");
             return Material.BLUE_STAINED_GLASS;
         }
     }

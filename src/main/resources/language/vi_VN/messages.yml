@@ -26,6 +26,9 @@ prefix: ""
 combat_countdown:
   action_bar: "&#4A90E2Combat: &#FFFFFF%time%s"
 
+combat_poi_countdown:
+  action_bar: "&#4A90E2Combat: &#FFFFFFUntil you leave %poi_name%"
+
 player_died_combat_logout:
   message: "&cBạn đã thoát khi đang trong combat và bị phạt."
   title: "&#E94E77HÌNH PHẠT CHIẾN ĐẤU"
@@ -40,6 +43,28 @@ dimension_blocked_in_combat:
   message: "&cBạn không thể đến &#FFFFFF%world% &ckhi đang trong combat!"
   action_bar: "&#E94E77Không thể vào %world% khi combat!"
   sound: block.note_block.pling
+
+mount_blocked_in_combat:
+  action_bar: "&#E94E77Không thể cưỡi %mount% khi đang combat!"
+  sound: entity.villager.no
+
+dismounted_in_combat:
+  message: "&#E94E77Bạn bị hất khỏi &#FFFFFF%mount% &#E94E77vì đã vào combat!"
+  sound: entity.horse.angry
+
+anti_clean_protected:
+  action_bar: "&#4CAF50Khiên hạ gục: người khác không thể đánh lén bạn trong &#FFFFFF%time%s"
+  sound: block.beacon.activate
+
+anti_clean_blocked:
+  action_bar: "&#E94E77%player% vừa hạ gục và đang được bảo vệ khỏi người thứ ba!"
+  sound: entity.villager.no
+
+anti_clean_no_reward:
+  message: "&#E94E77Không có phần thưởng khi hạ &#FFFFFF%player% &#E94E77- họ vừa thắng một trận khác."
+
+anti_clean_ended:
+  action_bar: "&#FF9800Bạn đã tấn công người mới - khiên hạ gục đã mất!"
 
 combat_expired:
   enabled: true
@@ -372,6 +397,9 @@ combat_nametag:
 # Placeholders: %time% %time_seconds% %time_formatted% %max_time% %opponent% %opponent_display%
 combat_bossbar:
   title: "&c⚔ vs %opponent%: &f%time_formatted% &7/ %max_time%s"
+
+combat_poi_bossbar:
+  title: "&#4A90E2Combat: &#FFFFFFUntil you leave %poi_name%"
 
 # Placeholder: %time%
 newbie_protection_bossbar:

@@ -30,6 +30,10 @@ prefix: ""
 combat_countdown:
   action_bar: "&#4A90E2Combat: &#FFFFFF%time%s"
 
+# Shown while inside a POI forced-combat zone (placeholders: %poi_name% %poi_id%)
+combat_poi_countdown:
+  action_bar: "&#4A90E2Combat: &#FFFFFFUntil you leave %poi_name%"
+
 player_died_combat_logout:
   message: "&cYou previously logged out during combat and have been penalized."
   title: "&#E94E77COMBAT PENALTY"
@@ -44,6 +48,28 @@ dimension_blocked_in_combat:
   message: "&cYou cannot travel to &#FFFFFF%world% &cwhile in combat!"
   action_bar: "&#E94E77Cannot enter %world% in combat!"
   sound: block.note_block.pling
+
+mount_blocked_in_combat:
+  action_bar: "&#E94E77Cannot ride a %mount% while in combat!"
+  sound: entity.villager.no
+
+dismounted_in_combat:
+  message: "&#E94E77You were thrown off your &#FFFFFF%mount% &#E94E77because you entered combat!"
+  sound: entity.horse.angry
+
+anti_clean_protected:
+  action_bar: "&#4CAF50Kill shield: other players can't clean you for &#FFFFFF%time%s"
+  sound: block.beacon.activate
+
+anti_clean_blocked:
+  action_bar: "&#E94E77%player% just got a kill and is shielded from third parties!"
+  sound: entity.villager.no
+
+anti_clean_no_reward:
+  message: "&#E94E77No kill reward for &#FFFFFF%player% &#E94E77- they had just won another fight."
+
+anti_clean_ended:
+  action_bar: "&#FF9800You attacked someone new - your kill shield is gone!"
 
 combat_expired:
   enabled: true
@@ -271,6 +297,9 @@ config_reloaded:
   message: "&#4CAF50CelestCombat configuration successfully reloaded."
   sound: entity.player.levelup
 
+config_validate_ok:
+  message: "&#4CAF50No config issues found. Run &f/cc validate &7after changing worlds or integrations."
+
 # Shown when item_restrictions.cooldowned_items lists materials that have their own modules
 config_reload_skipped_reserved_cooldown_items:
   message: "&eSkipped cooldowned_items for: &f%materials% &7(ender pearl, trident, wind charge, elytra, and mace use their own config sections.)"
@@ -379,6 +408,10 @@ combat_nametag:
 # Placeholders: %time% %time_seconds% %time_formatted% %max_time% %opponent% %opponent_display%
 combat_bossbar:
   title: "&c⚔ vs %opponent%: &f%time_formatted% &7/ %max_time%s"
+
+# Placeholders: %poi_name% %poi_id%
+combat_poi_bossbar:
+  title: "&#4A90E2Combat: &#FFFFFFUntil you leave %poi_name%"
 
 # Placeholder: %time% (remaining duration string)
 newbie_protection_bossbar:

@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
+import com.shyamstudio.celestcombatXtra.configs.ConfigCompat;
 import com.shyamstudio.celestcombatXtra.api.events.*;
 import com.shyamstudio.celestcombatXtra.combat.CombatManager;
 
@@ -190,12 +191,12 @@ public class CombatAPIImpl implements CombatAPI {
     
     @Override
     public long getEnderPearlCooldownDuration() {
-        return plugin.getTimeFromConfig(getEnderPearlCooldownPath("duration"), "10s") / 20;
+        return plugin.getCombatManager().getEnderPearlCooldownSeconds();
     }
     
     @Override
     public long getTridentCooldownDuration() {
-        return plugin.getTimeFromConfig(getTridentCooldownPath("duration"), "10s") / 20;
+        return plugin.getCombatManager().getTridentCooldownSeconds();
     }
     
     @Override
@@ -205,12 +206,11 @@ public class CombatAPIImpl implements CombatAPI {
     
     @Override
     public boolean isEnderPearlCooldownEnabledInWorld(String worldName) {
-        String enabledPath = getEnderPearlCooldownPath("enabled");
-        if (!plugin.getConfig().getBoolean(enabledPath, true)) {
+        if (!ConfigCompat.enderPearlFeatureEnabled(plugin.getConfig())) {
             return false;
         }
 
-        String worldsPath = getEnderPearlCooldownPath("worlds");
+        String worldsPath = ConfigCompat.enderPearlWorldsPath(plugin.getConfig());
         if (plugin.getConfig().isConfigurationSection(worldsPath)) {
             return plugin.getConfig().getBoolean(worldsPath + "." + worldName, true);
         }
@@ -220,12 +220,11 @@ public class CombatAPIImpl implements CombatAPI {
     
     @Override
     public boolean isTridentCooldownEnabledInWorld(String worldName) {
-        String enabledPath = getTridentCooldownPath("enabled");
-        if (!plugin.getConfig().getBoolean(enabledPath, true)) {
+        if (!ConfigCompat.tridentFeatureEnabled(plugin.getConfig())) {
             return false;
         }
 
-        String worldsPath = getTridentCooldownPath("worlds");
+        String worldsPath = ConfigCompat.tridentWorldsPath(plugin.getConfig());
         if (plugin.getConfig().isConfigurationSection(worldsPath)) {
             return plugin.getConfig().getBoolean(worldsPath + "." + worldName, true);
         }
@@ -235,26 +234,6 @@ public class CombatAPIImpl implements CombatAPI {
     
     @Override
     public boolean isTridentBannedInWorld(String worldName) {
-        if (plugin.getConfig().isConfigurationSection("trident.banned_worlds")) {
-            return plugin.getConfig().getBoolean("trident.banned_worlds." + worldName, false);
-        }
-        
-        return false;
-    }
-
-    private String getTridentCooldownPath(String suffix) {
-        String nestedPath = "trident.cooldown." + suffix;
-        if (plugin.getConfig().contains(nestedPath) || plugin.getConfig().isConfigurationSection(nestedPath)) {
-            return nestedPath;
-        }
-        return "trident_cooldown." + suffix;
-    }
-
-    private String getEnderPearlCooldownPath(String suffix) {
-        String nestedPath = "enderpearl.cooldown." + suffix;
-        if (plugin.getConfig().contains(nestedPath) || plugin.getConfig().isConfigurationSection(nestedPath)) {
-            return nestedPath;
-        }
-        return "enderpearl_cooldown." + suffix;
+        return combatManager.isTridentBannedInWorld(worldName);
     }
 }

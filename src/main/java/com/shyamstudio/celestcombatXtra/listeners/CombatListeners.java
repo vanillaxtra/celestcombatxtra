@@ -396,6 +396,22 @@ public class CombatListeners implements Listener {
         }
     }
 
+    /**
+     * Rewards a kill and starts the killer's anti-cleaning shield. The reward is skipped when
+     * the victim was shielded from this killer (anti_cleaning mode no_rewards).
+     */
+    private void creditKill(Player killer, Player victim) {
+        var antiClean = plugin.getAntiCleanManager();
+        if (antiClean != null && antiClean.shouldDenyReward(killer, victim)) {
+            messageService.sendMessage(killer, "anti_clean_no_reward", Map.of("player", victim.getName()));
+        } else {
+            killRewardManager.giveKillReward(killer, victim);
+        }
+        if (antiClean != null) {
+            antiClean.recordKill(killer, victim);
+        }
+    }
+
     private void cleanupStaleDamageRecords() {
         long currentTime = System.currentTimeMillis();
         lastDamageTime.entrySet().removeIf(entry ->
@@ -474,7 +490,7 @@ public class CombatListeners implements Listener {
         // If player directly killed by another player
         if (killer != null && !killer.equals(victim)) {
             // Execute kill reward commands using KillRewardManager
-            killRewardManager.giveKillReward(killer, victim);
+            creditKill(killer, victim);
 
             // Perform death animation
             deathAnimationManager.performDeathAnimation(victim, killer);
@@ -497,7 +513,7 @@ public class CombatListeners implements Listener {
             // Check if we have an opponent or a recent damage source
             if (opponent != null && opponent.isOnline()) {
                 // Give rewards to the combat opponent
-                killRewardManager.giveKillReward(opponent, victim);
+                creditKill(opponent, victim);
                 deathAnimationManager.performDeathAnimation(victim, opponent);
             } else if (lastDamageSource.containsKey(victimId)) {
                 // Try to get the last player who damaged this player
@@ -505,7 +521,7 @@ public class CombatListeners implements Listener {
                 Player lastAttacker = plugin.getServer().getPlayer(lastAttackerUuid);
 
                 if (lastAttacker != null && lastAttacker.isOnline() && !lastAttacker.equals(victim)) {
-                    killRewardManager.giveKillReward(lastAttacker, victim);
+                    creditKill(lastAttacker, victim);
                     deathAnimationManager.performDeathAnimation(victim, lastAttacker);
                 } else {
                     // No valid attacker found
@@ -559,50 +575,26 @@ public class CombatListeners implements Listener {
     public void onPlayerCommand(PlayerCommandPreprocessEvent event) {
         Player player = event.getPlayer();
 
-        if (CelestCombatAPI.getCombatAPI().isInCombat(player)) {
-            String command = event.getMessage().split(" ")[0].toLowerCase().substring(1);
+        if (!CelestCombatAPI.getCombatAPI().isInCombat(player)) {
+            return;
+        }
 
-            // Get command blocking mode from config
-            String blockMode = plugin.getConfig().getString("combat.command_block_mode", "whitelist").toLowerCase();
+        String command = event.getMessage().split(" ")[0].toLowerCase().substring(1);
+        var poi = plugin.getPoiManager() != null ? plugin.getPoiManager().getActivePoi(player) : null;
+        boolean shouldBlock = com.shyamstudio.celestcombatXtra.features.poi.PoiCommandRules.shouldBlock(
+            plugin.getConfig(), command, poi);
 
-            // Determine if the command should be blocked based on the mode
-            boolean shouldBlock = false;
+        if (shouldBlock) {
+            event.setCancelled(true);
 
-            if ("blacklist".equalsIgnoreCase(blockMode)) {
-                // Blacklist mode - block commands in the list
-                List<String> blockedCommands = plugin.getConfig().getStringList("combat.blocked_commands");
-
-                for (String blockedCmd : blockedCommands) {
-                    if (command.equalsIgnoreCase(blockedCmd) ||
-                            (blockedCmd.endsWith("*") && command.startsWith(blockedCmd.substring(0, blockedCmd.length() - 1)))) {
-                        shouldBlock = true;
-                        break;
-                    }
-                }
-            } else {
-                // Whitelist mode - allow only commands in the list
-                List<String> allowedCommands = plugin.getConfig().getStringList("combat.allowed_commands");
-                shouldBlock = true; // Block by default
-
-                for (String allowedCmd : allowedCommands) {
-                    if (command.equalsIgnoreCase(allowedCmd) ||
-                            (allowedCmd.endsWith("*") && command.startsWith(allowedCmd.substring(0, allowedCmd.length() - 1)))) {
-                        shouldBlock = false; // Command is allowed
-                        break;
-                    }
-                }
+            Map<String, String> placeholders = new HashMap<>();
+            placeholders.put("player", player.getName());
+            placeholders.put("command", command);
+            placeholders.put("time", String.valueOf(CelestCombatAPI.getCombatAPI().getRemainingCombatTime(player)));
+            if (poi != null) {
+                placeholders.put("poi_name", poi.displayName());
             }
-
-            // Block the command if necessary
-            if (shouldBlock) {
-                event.setCancelled(true);
-
-                Map<String, String> placeholders = new HashMap<>();
-                placeholders.put("player", player.getName());
-                placeholders.put("command", command);
-                placeholders.put("time", String.valueOf(CelestCombatAPI.getCombatAPI().getRemainingCombatTime(player)));
-                messageService.sendMessage(player, "command_blocked_in_combat", placeholders);
-            }
+            messageService.sendMessage(player, "command_blocked_in_combat", placeholders);
         }
     }
 

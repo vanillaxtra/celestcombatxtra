@@ -7,6 +7,8 @@ import org.bukkit.World;
 import org.bukkit.entity.Player;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
+import com.shyamstudio.celestcombatXtra.configs.ApplyWhen;
+import com.shyamstudio.celestcombatXtra.configs.ConfigCompat;
 import com.shyamstudio.celestcombatXtra.Scheduler;
 
 import java.util.ArrayList;
@@ -27,8 +29,8 @@ public class DeathAnimationManager {
             return;
         }
 
-        // Check if the death was by another player
-        if (killer == null && plugin.getConfig().getBoolean("death_animation.only_player_kill", true)) {
+        ApplyWhen when = ConfigCompat.deathAnimationApplyWhen(plugin.getConfig());
+        if (when == ApplyWhen.PLAYER_KILL && killer == null) {
             return;
         }
 

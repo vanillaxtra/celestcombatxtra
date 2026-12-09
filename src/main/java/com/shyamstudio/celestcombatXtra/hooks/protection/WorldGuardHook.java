@@ -266,7 +266,7 @@ public class WorldGuardHook implements Listener {
         if (!blockChorusFruit) return;
 
         // Only handle chorus fruit teleports
-        if (event.getCause() != PlayerTeleportEvent.TeleportCause.CHORUS_FRUIT) return;
+        if (event.getCause() != PlayerTeleportEvent.TeleportCause.CONSUMABLE_EFFECT) return;
 
         Player player = event.getPlayer();
 
@@ -765,7 +765,7 @@ public class WorldGuardHook implements Listener {
 
         } catch (IllegalArgumentException e) {
             plugin.getLogger().warning("Invalid barrier material '" + materialName + "' in config. Using RED_STAINED_GLASS instead.");
-            plugin.getLogger().warning("Valid materials can be found at: https://jd.papermc.io/paper/26.2/org/bukkit/Material.html");
+            plugin.getLogger().warning("Valid materials can be found at: https://jd.papermc.io/paper/26.4/org/bukkit/Material.html");
             return Material.RED_STAINED_GLASS;
         }
     }

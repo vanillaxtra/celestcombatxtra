@@ -12,6 +12,9 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
+import com.shyamstudio.celestcombatXtra.configs.ApplyWhen;
+import com.shyamstudio.celestcombatXtra.configs.BlockUsageWhen;
+import com.shyamstudio.celestcombatXtra.configs.ConfigCompat;
 import com.shyamstudio.celestcombatXtra.configs.WindchargeConfigPaths;
 import com.shyamstudio.celestcombatXtra.cooldown.ItemCooldownManager;
 import com.shyamstudio.celestcombatXtra.cooldown.UseCooldowns;
@@ -32,9 +35,8 @@ public final class WindChargeListener implements Listener {
   private final ItemCooldownManager cooldownManager;
 
   private boolean enabled;
-  private boolean inCombatOnly;
-  private boolean disableInCombat;
-  private boolean disableOutOfCombat;
+  private ApplyWhen applyWhen;
+  private BlockUsageWhen blockUsageWhen;
   private long cooldownMs;
   private boolean refreshCombatOnThrow;
 
@@ -48,12 +50,14 @@ public final class WindChargeListener implements Listener {
   public void reloadFromConfig() {
     String root = WindchargeConfigPaths.root(plugin.getConfig());
     this.enabled = plugin.getConfig().getBoolean(root + ".enabled", true);
-    this.inCombatOnly = plugin.getConfig().getBoolean(root + ".in_combat_only", false);
-    this.disableInCombat = plugin.getConfig().getBoolean(root + ".cooldown.disable_in_combat", false);
-    this.disableOutOfCombat = plugin.getConfig().getBoolean(root + ".cooldown.disable_out_of_combat", false);
+    this.applyWhen = ConfigCompat.applyWhen(plugin.getConfig(), root, ApplyWhen.ALWAYS);
+    this.blockUsageWhen = ConfigCompat.blockUsageWhen(plugin.getConfig(), root);
     this.refreshCombatOnThrow = plugin.getConfig().getBoolean(root + ".refresh_combat_on_throw", false);
 
-    Object durationObj = plugin.getConfig().get(root + ".cooldown.duration");
+    Object durationObj = plugin.getConfig().get(root + ".cooldown");
+    if (durationObj instanceof org.bukkit.configuration.ConfigurationSection) {
+      durationObj = plugin.getConfig().get(root + ".cooldown.duration");
+    }
     if (durationObj == null) {
       durationObj = plugin.getConfig().get(root + ".duration");
     }
@@ -78,8 +82,8 @@ public final class WindChargeListener implements Listener {
     if (!(action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK)) return;
 
     boolean inCombat = plugin.getCombatManager().isInCombat(player);
-    if (inCombatOnly && !inCombat) return;
-    if ((inCombat && disableInCombat) || (!inCombat && disableOutOfCombat)) {
+    if (!applyWhen.appliesWhile(inCombat)) return;
+    if (blockUsageWhen.blocksWhile(inCombat)) {
       event.setCancelled(true);
       UseCooldowns.applyUseCooldownIfKnown(player, Material.WIND_CHARGE);
       sendRestrictionFeedback(
@@ -109,8 +113,8 @@ public final class WindChargeListener implements Listener {
     if (!(event.getEntity().getShooter() instanceof Player player)) return;
 
     boolean inCombat = plugin.getCombatManager().isInCombat(player);
-    if (inCombatOnly && !inCombat) return;
-    if ((inCombat && disableInCombat) || (!inCombat && disableOutOfCombat)) {
+    if (!applyWhen.appliesWhile(inCombat)) return;
+    if (blockUsageWhen.blocksWhile(inCombat)) {
       event.setCancelled(true);
       UseCooldowns.applyUseCooldownIfKnown(player, Material.WIND_CHARGE);
       sendRestrictionFeedback(

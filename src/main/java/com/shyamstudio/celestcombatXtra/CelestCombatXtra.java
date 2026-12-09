@@ -60,6 +60,9 @@ public class CelestCombatXtra extends CelestCombatPro {
     getServer().getPluginManager().registerEvents(spearControlListener, this);
     registerSpearLungePaperListener(spearControlListener);
 
+    getServer().getPluginManager().registerEvents(
+        new com.shyamstudio.celestcombatXtra.listeners.ClientCooldownSyncListener(this, itemCooldownManager), this);
+
     // PlaceholderAPI
     if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null) {
       new com.shyamstudio.celestcombatXtra.placeholders.CelestCombatPlaceholders(this).register();

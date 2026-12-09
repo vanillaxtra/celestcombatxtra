@@ -1,43 +1,34 @@
 # ============================================================
-# CelestCombat Xtra — Configuration
+# CelestCombat Xtra - Configuration
 # ============================================================
 #
-# TIME FORMATS
-#   Simple:  20s, 5m, 1h
-#   Complex: 1d_2h_30m_15s
-#   Units:   s = seconds, m = minutes, h = hours,
-#            d = days, w = weeks, mo = months, y = years
+# QUICK START
+#  1. Most servers: combat.duration, combat.blocked_commands, kill_rewards
+#  2. Optional: WorldGuard (safezone_protection), GriefPrevention/Lands (claim_protection), HuskSync
+#  3. Validate after edits: /celestcombat-xtra validate
 #
-# CUSTOM LANGUAGE
-#   1. Copy language/en_US/ to a new folder (e.g. language/fr_FR/)
-#   2. Translate messages.yml
-#   3. Set language: below to that folder name
+# TIME: 20s, 5m, 1h, 150ms, or tick count | apply_when: always | in_combat | out_of_combat
 # ============================================================
 
-#---------------------------------------------------
-#                   GENERAL
-#---------------------------------------------------
-# Available: en_US, vi_VN (or your custom folder name)
+# Folder under plugins/CelestCombat-Xtra/language/ for messages.yml
 language: en_US
-
-# Verbose console output for troubleshooting
+# Extra console logging for troubleshooting
 debug: false
-
-# When true, the plugin never sends action bar messages
+# Disables all plugin action bar messages when true
 disable_actionbar: false
+client_cooldowns:
+  # Re-send active cooldowns as the hotbar sweep after respawn, rejoin and world change (vanilla forgets them)
+  resync: true
 
 #---------------------------------------------------
 #                 CORE COMBAT
 #---------------------------------------------------
 combat:
-  # How long a player stays combat-tagged after taking/dealing damage
+  # How long combat tag lasts
   duration: 30s
-
-  # blacklist = only block commands listed in blocked_commands
-  # whitelist = block everything EXCEPT allowed_commands
+  # blacklist = block listed commands only; whitelist = block all except allowed_commands
   command_block_mode: "blacklist"
-
-  # Used when command_block_mode is blacklist
+  # Commands blocked while combat-tagged (include aliases and namespaced forms, e.g. essentials:tpa)
   blocked_commands:
     - "logout"
     - "tpa"
@@ -55,8 +46,7 @@ combat:
     - "vanish"
     - "v"
     - "ecall"
-
-  # Used when command_block_mode is whitelist
+  # Commands still allowed when command_block_mode is whitelist
   allowed_commands:
     - "msg"
     - "r"
@@ -68,350 +58,332 @@ combat:
     - "buy"
     - "sell"
     - "ah"
-
-  # If true, players kicked/banned by staff are not killed for combat logging
+  # Staff & Console kick/ban does not trigger combat-log death punishment. If you dont want banning / kicking to kill the player if they are in combat set this to false.
   exempt_admin_kick: true
-
-  # If true, combat-log punishment drops the player's inventory at their feet
-  # (needed for reliable item loss during quit; also pairs with husksync: below)
+  # Drop full inventory at logout location when punished for combat logging
   drop_inventory: true
-
-  # Disable Creative/Survival flight while combat-tagged
+  # Remove creative/survival flight while combat-tagged
   disable_flight: false
-
-  # Scoreboard team prefix/suffix while combat-tagged
-  # Edit the text in language/<locale>/messages.yml → combat_nametag
   nametag:
+    # Prefix/suffix on scoreboard team while tagged (text in messages.yml combat_nametag)
     enabled: false
-
-  # Optional boss bar showing the combat countdown
-  # Edit the title in language/<locale>/messages.yml → combat_bossbar
   bossbar:
+    # Countdown boss bar while combat-tagged (title in messages.yml combat_bossbar)
     enabled: false
-    color: RED    # BLUE, GREEN, PINK, PURPLE, RED, WHITE, YELLOW
-    style: SOLID  # SOLID, SEGMENTED_6, SEGMENTED_10, SEGMENTED_12, SEGMENTED_20
-
-  # Tag both players when explosion damage is dealt by a player
+    # Boss bar color (BLUE, GREEN, PINK, PURPLE, RED, WHITE, YELLOW)
+    color: RED
+    # Boss bar style (SOLID, SEGMENTED_6, SEGMENTED_10, SEGMENTED_12, SEGMENTED_20)
+    style: SOLID
   tag_explosion_damage:
+    # Tag both players when player-caused explosion damage applies
     enabled: true
+    # Include end crystal explosions in tagging
     end_crystal: true
+    # Include respawn anchor explosions in tagging
     respawn_anchor: true
+    # Include TNT minecart explosions in tagging
     tnt_minecart: true
-
-  # Dimension travel while combat-tagged
-  # blacklist = block only worlds in blocked_worlds
-  # whitelist = allow only worlds in allowed_worlds
-  # Bypass: celestcombatxtra.bypass.dimension_change
   dimension_change:
+    # Block changing worlds while combat-tagged (portals, teleports)
     enabled: false
+    # blacklist = block blocked_worlds; whitelist = only allow allowed_worlds
     mode: blacklist
+    # Destination worlds denied when mode is blacklist
     blocked_worlds:
       - world_nether
       - world_the_end
+    # Destination worlds allowed when mode is whitelist
     allowed_worlds:
       - world
+  block_mounting:
+    # Stop combat-tagged players riding mounts and vehicles (bypass: celestcombatxtra.bypass.mounting)
+    enabled: false
+    # Throw players off their mount when they get tagged
+    dismount_on_tag: true
+    # Mounts to block, e.g. horse, happy_ghast, oak_boat, minecart. Empty = all mounts and vehicles
+    entities: []
 
 #---------------------------------------------------
-#              ITEM RESTRICTIONS
+#              ITEM RESTRICTIONS [OFF]
 #---------------------------------------------------
-# Hard-block items in combat, and/or put materials on use cooldowns.
 item_restrictions:
+  # Master switch for disabled items and generic cooldown entries below
   enabled: false
-
-  # Completely blocked while in combat
-  # Listing ELYTRA enables elytra combat rules (see elytra: section)
   disabled_items:
-    enabled: true
-    items:
-      - ELYTRA
-
-  # Per-material use cooldowns (client overlay + server enforcement)
-  # cooldown: duration string ("1s") or tick count (number)
-  # cooldown_out_of_combat:
-  #   true  = cooldown applies always (default)
-  #   false = cooldown only while combat-tagged
-  # Do NOT list ender pearls, tridents, wind charges, maces, or spears here —
-  # those have their own dedicated sections below.
+    # Block use while tagged - not pearl, trident, wind charge, elytra, mace, or spears as you can config those below
+    items: []
   cooldowned_items:
-    enabled: true
     entries:
+      # Per-material use cooldown - same reserved materials as disabled_items
       - material: CHORUS_FRUIT
-        cooldown: "10s"
-        cooldown_out_of_combat: true
-
-      # Bedrock/Education only (optional)
-      # - material: ICE_BOMB
-      #   cooldown: "1s"
+        cooldown: 10s
+        apply_when: always
 
 #---------------------------------------------------
-#            REGEARING (while combat-tagged)
+#            REGEARING
 #---------------------------------------------------
 regearing:
-  enabled: false
-  block_enderchest: true
-  block_shulker_boxes: true
-  block_bundle_access: true
+  # Block opening ender chest while combat-tagged
+  block_enderchest: false
+  # Block opening shulker boxes while combat-tagged
+  block_shulker_boxes: false
+  # Block bundle take/put while combat-tagged
+  block_bundle_access: false
 
 #---------------------------------------------------
 #                     ELYTRA
 #---------------------------------------------------
-# Glide + firework rocket blocking in combat, with optional abuse penalties.
-# Works on its own — you do not need to list ELYTRA under disabled_items.
 elytra:
+  # Block glide start and firework boost while combat-tagged (independent of item_restrictions)
   enabled: true
-
   abuse_prevention:
-    # If false: glide/firework stay blocked, but no strike counter and no unequip/break/drop
+    # Penalize repeated attempts to glide/boost in combat (unequip, temp break, or drop)
     enabled: true
+    # Failed attempts before penalty applies
     strikes_before_action: 2
-    # When inventory is full and elytra cannot be unequipped into it:
-    #   TEMP_BREAK — max durability temporarily, restore after temp_break_duration_seconds
-    #   DROP       — unequip and drop at the player's feet
+    # TEMP_BREAK = fake max durability; DROP = drop elytra at feet when inventory full
     full_inventory_action: TEMP_BREAK
-    temp_break_duration_seconds: 10
+    # How long TEMP_BREAK lasts before durability restores
+    temp_break_duration: 10s
 
 #---------------------------------------------------
 #     CRYSTAL / ANCHOR / BED / TNT MINECART
 #---------------------------------------------------
-# When a prevent_* option denies an action, players see an action bar notice.
 explosive_controls:
-  enabled: false
   end_crystal:
+    # Cancel placing end crystals (respects apply_when)
     prevent_placement: false
+    # always | in_combat | out_of_combat — when prevent_* and damage rules apply
+    apply_when: always
     explosion_damage_entities: true
     explosion_break_blocks: true
   respawn_anchor:
     prevent_use: false
-    # When prevent_use is true, still allow anchors in the nether (vanilla behavior there)
+    apply_when: always
     allow_in_nether: true
-    # When false, cancel player damage from anchor blasts (even after the block is gone)
     explosion_damage_entities: true
     explosion_break_blocks: true
   bed_nether_end:
     prevent_use: false
+    apply_when: in_combat
     explosion_damage_entities: true
     explosion_break_blocks: true
   tnt_minecart:
     prevent_explosion: false
+    apply_when: always
     explosion_damage_entities: true
     explosion_break_blocks: true
 
 #---------------------------------------------------
-#              ENCHANT LEVEL LIMITS
+#              ENCHANT LEVEL LIMITS [OFF]
 #---------------------------------------------------
-# Keys are Minecraft enchantment IDs (lowercase), e.g. protection, sharpness
-# violation_action: REVERT (clamp to max), DELETE (remove item), NONE (no change)
 enchant_limiter:
+  # Clamp or remove items over max enchant levels on equip/inventory events
   enabled: false
+  # Permission that skips limits
   bypass_permission: celestcombatxtra.bypass.enchant_limit
+  # REVERT = clamp level; DELETE = remove item; NONE = log only
   violation_action: REVERT
-  # Per-world override of the global enabled flag
-  worlds:
-    # world: true
-    # world_nether: false
+  # Per-world override: world_name: true/false (empty = all worlds use enabled)
+  worlds: {
+    # world_the_end: false
+  }
   limits:
     protection: 4
     sharpness: 5
 
 #---------------------------------------------------
-#                 ITEM LIMITER
+#                 ITEM LIMITER [OFF]
 #---------------------------------------------------
-# Max amount of each material a player can hold at once.
-# Materials use Bukkit names (uppercase), e.g. DIAMOND, TOTEM_OF_UNDYING
 item_limiter:
+  # Cap how many of each material a player may carry
   enabled: false
   bypass_permission: celestcombatxtra.bypass.item_limit
-  # Per-world override of the global enabled flag
-  worlds:
-    # world: true
-    # world_nether: false
-  # When false, OP players are also limited
+  worlds: {
+    # world_the_end: false
+  }
+  # When true, operators bypass limits
   op_bypasses: false
-  # true = drop excess at feet; false = delete excess
+  # Drop extra items at feet; false deletes excess
   drop_excess: true
-  # Grace period in ticks before scanning (~150ms at 3)
-  grace_period_ticks: 3
-  # Skip scanning after F-key hand swap (prevents totem drops mid-swap)
-  swap_grace_ticks: 20
-  # Scan interval in ticks (10 = every 0.5s). Higher = less load, slower removal
-  scan_interval_ticks: 10
-  # Max players scanned per tick — spreads load to avoid lag spikes
+  # Delay after join before first inventory scan
+  grace_period: 150ms
+  # Ignore limiter briefly after F-key hand swap (I would reccomend leaving this on at least 1s)
+  swap_grace: 1s
+  # How often the periodic inventory scan runs (shorter intervals = worse performance)
+  scan_interval: 0.5s
+  # Max players processed per scan tick (spread load across multiple ticks as to not spike MSPT)
   players_per_tick: 8
-  # Send excess_removed on 1st occurrence, then every N times (0 = never)
+  # Notify every Nth excess removal per material (0 = never)
   message_interval: 100
-  # Minimum ticks between deny messages per player per material (100 = 5 sec)
-  deny_message_cooldown_ticks: 100
-  # Set false to disable excess_removed messages entirely
+  # Minimum time between deny messages per player per material
+  deny_message_cooldown: 5s
+  # Send chat when excess items are removed
   send_excess_messages: true
   limits:
     TOTEM_OF_UNDYING: 3
     GOLDEN_APPLE: 64
-    # COBWEB: 64
-    # ENCHANTED_GOLDEN_APPLE: 16
 
 #---------------------------------------------------
-#                 SPEAR (1.21+)
+#                 SPEAR (1.21+) [OFF]
 #---------------------------------------------------
 spear_control:
+  # Master switch; disable_spears and disable_damage only work when this is true
   enabled: false
-  # Only apply spear rules while combat-tagged
-  in_combat_only: false
-  # Blocks all spear use (lunge, right-click, jab); works even when enabled is false
+  # When spear rules apply (always, in_combat, out_of_combat)
+  apply_when: always
+  # Block lunge, right-click, and jab entirely
   disable_spears: false
-  # Cancels all spear melee and thrown spear damage; works even when enabled is false
+  # Cancel spear melee and spear dash damage
   disable_damage: false
+  # Extend combat timer when a lunge succeeds (player must already be tagged)
+  refresh_combat_on_lunge: false
   lunge_cooldown:
+    # Cooldown between spear lunge attempts
     enabled: true
-    duration: "2s"
+    duration: 2s
 
 #---------------------------------------------------
 #                ENDER PEARL
 #---------------------------------------------------
 enderpearl:
-  # Refresh combat timer when a pearl lands
-  refresh_combat_on_land: false
-
-  # Completely block pearl use during combat
+  # Master switch for pearl cooldown and block_in_combat
+  enabled: true
+  apply_when: always
+  # Server-side cooldown after throw (client overlay)
+  cooldown: 1s
+  # Cancel pearl throws entirely while combat-tagged
   block_in_combat: false
-
-  cooldown:
-    enabled: true
-    duration: 1s
-    # Only apply cooldowns while combat-tagged
-    in_combat_only: false
-    # Per-world override of the global enabled flag
-    worlds:
-      minigames: false  # Example: cooldowns off in minigames world
+  # Extend combat timer when pearl lands on a block
+  refresh_combat_on_land: false
+  # Per-world cooldown on/off: world_name: true/false
+  worlds: {}
 
 #---------------------------------------------------
 #                WIND CHARGE
 #---------------------------------------------------
 windcharge:
   enabled: true
-  # If true, cooldown/usage controls only apply while combat-tagged
-  in_combat_only: false
-  # Refresh combat timer when a wind charge is thrown
+  # When cooldown and block rules are evaluated
+  apply_when: always
+  # Hard block throws: none, in_combat, out_of_combat, always
+  block_usage_when: none
+  # Cooldown after throwing a wind charge
+  cooldown: 0.5s
+  # Extend combat timer when a wind charge is thrown
   refresh_combat_on_throw: false
-  cooldown:
-    # Supports "10s", "5m", "1h", or a tick count number
-    duration: 1s
-    disable_in_combat: false
-    disable_out_of_combat: false
 
 #---------------------------------------------------
 #                   TRIDENT
 #---------------------------------------------------
 trident:
-  # Refresh combat timer when a trident lands
+  enabled: true
+  apply_when: in_combat
+  # Cooldown after throw or riptide
+  cooldown: 10s
+  # Cancel throw and riptide while combat-tagged (overrides cooldown)
+  block_in_combat: false
   refresh_combat_on_land: false
-
-  # Block throwing and riptide entirely during combat (overrides cooldowns)
-  block_in_combat: true
-
-  # Worlds where tridents are completely banned
+  # Worlds where tridents cannot be used at all
   banned_worlds:
-    world_nether: true
-    # Add more worlds as needed
-
-  cooldown:
-    enabled: true
-    # Supports: s, m, h, d
-    duration: "10s"
-    # Only apply cooldown while combat-tagged
-    in_combat_only: true
-    # Per-world override of the global enabled flag
-    worlds:
-      world: true
-      world_nether: false
-      world_the_end: true
+    - world_nether
+  # Per-world cooldown on/off (empty = all worlds use enabled)
+  worlds: {}
 
 #---------------------------------------------------
 #                     MACE
 #---------------------------------------------------
-# Mace hits start a cooldown. Do not list MACE under item_restrictions.cooldowned_items.
 mace:
   enabled: true
-  # any_attack = any mace hit; player_hit_only = only when hitting a player
+  # When mace hit cooldown applies
+  apply_when: always
+  # any_attack = any hit; player_hit_only = only vs players
   attack_mode: player_hit_only
+  # Cooldown after a qualifying mace hit
   duration: 5s
-  # If false, mace hits are cancelled when the attacker is not combat-tagged
-  allow_out_of_combat: true
 
 #---------------------------------------------------
 #                HARMING ARROWS
 #---------------------------------------------------
 harming:
+  # Instant damage from harming does not reduce HP (still may apply effects)
   no_damage: false
-  # If false, cancel shooting/loading harming arrows from bows
+  # Allow harming tipped arrows from bows
   bows_allow_harming: true
-  # If false, cancel shooting/loading harming arrows from crossbows
+  # Allow harming tipped arrows from crossbows
   crossbows_allow_harming: true
-  # If false, cancel dispensers dispensing harming arrows/potions
+  # Allow dispensers to shoot harming arrows/potions
   dispensers_allow_harming: true
-  # If true, block using/dropping instant-damage potions
+  # Block drinking/throwing instant-damage potions
   prevent_potions: false
 
 #---------------------------------------------------
 #                 DEATH EFFECTS
 #---------------------------------------------------
 death_animation:
+  # Play effects at victim death location
   enabled: true
-  # Only show animations for player kills
-  only_player_kill: true
-  # Random selection if more than one is enabled
+  # player_kill = only when killed by another player; always = any death
+  apply_when: player_kill
   animation:
+    # Strike lightning at death location
     lightning: true
+    # Flame particles at death location
     fire_particles: true
 
 #---------------------------------------------------
-#                 KILL REWARDS
+#                 KILL REWARDS [OFF]
 #---------------------------------------------------
 kill_rewards:
-  enabled: true
-
-  # Commands run when a player gets a kill
-  # Placeholders: %killer%, %victim%, %killer_uuid%, %victim_uuid%,
-  #   %killer_health%, %victim_health%, %killer_max_health%, %victim_max_health%,
-  #   %world%, %world_display%, %x%, %y%, %z% (victim location)
-  commands:
-    - "donutcratecore shards give %killer% 10"
-
+  # Run commands below when a player gets a PvP kill
+  enabled: false
+  # Console commands on kill; placeholders %killer%, %victim%, %world%, coords, etc.
+  commands: []
   cooldown:
-    # If true, any kill puts ALL kill rewards on cooldown for this player
+    # One cooldown shared across all victims
     use_global_cooldown: false
-    # Only used when use_global_cooldown is true
+    # Length of global cooldown when use_global_cooldown is true
     duration: 1d
-
-    # If true, cooldowns are tracked per victim (can kill different players for rewards)
-    # use_global_cooldown takes priority over this
+    # Separate cooldown per victim UUID
     use_same_player_cooldown: true
-    # How long before rewards from the SAME victim again
+    # Wait before paying again for killing the same player
     same_player_duration: 1d
+
+#---------------------------------------------------
+#               ANTI-CLEANING [OFF]
+#---------------------------------------------------
+anti_cleaning:
+  # After a kill, shield the killer from players who were not already in their fight
+  enabled: false
+  # How long the shield lasts after the kill
+  duration: 10s
+  # block = outsiders cannot damage the killer; no_rewards = they can, but get no kill rewards for it
+  mode: block
+  # Shield ends early if the killer attacks an outsider
+  end_on_attack: true
 
 #---------------------------------------------------
 #             NEW PLAYER PROTECTION
 #---------------------------------------------------
 newbie_protection:
+  # Grace period for brand-new players
   enabled: true
-
-  # How long new players stay protected
+  # How long protection lasts after first join
   duration: 10m
-
+  # Other players cannot damage the protected player
   protect_from_pvp: true
+  # Mobs cannot damage the protected player
   protect_from_mobs: false
-
-  # Remove protection when the newbie damages another player
+  # End protection when the newbie damages another player
   remove_on_damage_dealt: true
-
   display:
+    # Show remaining time on boss bar (title in messages.yml newbie_protection_bossbar)
     use_bossbar: true
     use_actionbar: false
-    # Edit title text in language/<locale>/messages.yml → newbie_protection_bossbar
     bossbar:
-      color: "GREEN"  # BLUE, GREEN, PINK, PURPLE, RED, WHITE, YELLOW
-      style: "SOLID"  # SOLID, SEGMENTED_6, SEGMENTED_10, SEGMENTED_12, SEGMENTED_20
-
-  # If omitted, protection is enabled in all worlds
+      color: GREEN
+      style: SOLID
+  # Per-world protection: world_name: true enables, false disables
   worlds:
     world: true
     world_nether: false
@@ -420,57 +392,38 @@ newbie_protection:
 #---------------------------------------------------
 #           WORLDGUARD (safezone barrier)
 #---------------------------------------------------
-# Prevents combat-tagged players from entering no-PvP WorldGuard regions
 safezone_protection:
+  # Requires: WorldGuard
   enabled: true
-
-  # Block chorus fruit teleportation into safe zones during combat
+  # Block chorus fruit teleport into no-PvP regions while tagged
   block_chorus_fruit: true
-
-  # Barrier block type (BARRIER = invisible solid)
-  # Materials: https://jd.papermc.io/paper/26.2/org/bukkit/Material.html
-  barrier_material: "RED_STAINED_GLASS"
-
-  # How close to the border before barriers appear
-  barrier_detection_radius: 5  # blocks
-
-  # Barrier height in blocks
+  # Visible/solid block type for the safezone wall
+  barrier_material: RED_STAINED_GLASS
+  # How far from region edge to show barriers
+  barrier_detection_radius: 5
+  # Height of the barrier column
   barrier_height: 3
-
-  # Push strength when a player clips inside the barrier
+  # Knockback when player touches the barrier
   push_back_force: 0.6
-
-  # Per-world override of the global enabled flag (unset worlds use global)
   worlds:
-    spawn_world: true
     world: true
     world_nether: false
     world_the_end: false
 
 #---------------------------------------------------
-#           CLAIM SYSTEM (barrier in combat)
+#           CLAIM SYSTEM (barrier in combat) [OFF]
 #---------------------------------------------------
-# Prevents combat-tagged players from entering protected claims
 claim_protection:
+  # Requires: GriefPrevention or Lands
   enabled: false
-
-  # Which claim plugin backs this: auto | griefprevention | lands
-  # auto = GriefPrevention if present, otherwise Lands. Only one backend is active.
+  # auto | griefprevention | lands
   backend: auto
-
-  # Barrier block type (BARRIER = invisible solid)
-  barrier_material: "BLUE_STAINED_GLASS"
-
-  barrier_detection_radius: 5  # blocks
+  barrier_material: BLUE_STAINED_GLASS
+  barrier_detection_radius: 5
   barrier_height: 3
   push_back_force: 0.6
-
-  # Who can bypass claim barriers while in combat (meaning depends on backend):
-  # GriefPrevention: MANAGE, EDIT, BUILD (default), CONTAINER, ACCESS, NONE
-  # Lands: TRUSTED (owner/trusted bypass), NONE (nobody bypasses)
+  # Claim trust level required to bypass barrier (backend-specific)
   required_permission: BUILD
-
-  # Per-world override of the global enabled flag
   worlds:
     world: true
     world_nether: true
@@ -479,9 +432,39 @@ claim_protection:
 #---------------------------------------------------
 #                   HUSKSYNC
 #---------------------------------------------------
-# Fixes inventory duplication when HuskSync saves a stale full inventory on
-# combat-log kill and re-applies it on rejoin. Only used if HuskSync is installed.
 husksync:
+  # Requires: HuskSync - fixes combat-log inventory dupes with drop_inventory
   enabled: true
-  # Suppress the phantom "<player> died" message from applying the zeroed snapshot
+  # Hide fake death message when zeroed snapshot is applied on rejoin
   suppress_rejoin_death_message: true
+
+#---------------------------------------------------
+#            POI FORCED COMBAT
+#---------------------------------------------------
+# Named zones that keep players combat-tagged until they leave.
+# Overlap: first matching definition in this list wins.
+# Bypass: celestcombatxtra.bypass.poi
+# If you dont understand how to do this, you could enter it into AI and it will generate a config for you.
+pois:
+  enabled: false
+  # Shared for all POIs (omit command_block_mode to inherit combat.command_block_mode)
+  command_block_mode: blacklist
+  # Extra commands blocked inside any POI (on top of global combat rules)
+  blocked_commands: []
+  # Commands allowed inside any POI even if globally blocked
+  unblocked_commands: []
+  definitions:
+    # WorldGuard (requires WorldGuard) — only name/world/type/regions differ:
+    # nether_arena:
+    #   name: "Nether Arena"
+    #   world: world_nether
+    #   type: worldguard
+    #   regions:
+    #     - pvp_arena
+    # Cuboid (no WorldGuard) — only name/world/type/min/max differ:
+    # kit_room:
+    #   name: "Kit Room"
+    #   world: world
+    #   type: cuboid
+    #   min: { x: 0, y: 64, z: 0 }
+    #   max: { x: 50, y: 80, z: 50 }

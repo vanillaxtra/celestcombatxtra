@@ -433,6 +433,27 @@ public final class ItemCooldownManager {
     Scheduler.runEntityTaskLater(player, apply, 2L);
   }
 
+  /**
+   * Re-sends every active plugin cooldown (wind charge + general items) as the vanilla hotbar sweep.
+   * Vanilla drops client cooldowns on respawn and rejoin, so call this after those.
+   */
+  public void resendClientCooldowns(Player player) {
+    if (player == null || !player.isOnline()) return;
+    int wind = getRemainingWindChargeCooldownTicks(player);
+    if (wind > 0) {
+      player.setCooldown(Material.WIND_CHARGE, wind);
+    }
+    Map<CooldownKey, Long> map = generalItemCooldownEnds.get(player.getUniqueId());
+    if (map == null) return;
+    for (CooldownKey key : map.keySet()) {
+      if (key.material() == null) continue;
+      int ticks = getRemainingGeneralItemCooldownTicks(player, key);
+      if (ticks > 0 && ticks > player.getCooldown(key.material())) {
+        player.setCooldown(key.material(), ticks);
+      }
+    }
+  }
+
   public void shutdown() {
     if (countdownTask != null) {
       countdownTask.cancel();

@@ -14,6 +14,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
+import com.shyamstudio.celestcombatXtra.configs.ConfigCompat;
 import com.shyamstudio.celestcombatXtra.combat.CombatManager;
 import com.shyamstudio.celestcombatXtra.cooldown.ItemCooldownManager;
 
@@ -38,6 +39,10 @@ public class EnderPearlListener implements Listener {
         // Check if player is right-clicking with an ender pearl
         if (item != null && item.getType() == Material.ENDER_PEARL &&
                 (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK)) {
+
+            if (!ConfigCompat.enderPearlFeatureEnabled(plugin.getConfig())) {
+                return;
+            }
 
             // Check if ender pearls are completely blocked during combat
             if (plugin.getConfig().getBoolean("enderpearl.block_in_combat", false) && 

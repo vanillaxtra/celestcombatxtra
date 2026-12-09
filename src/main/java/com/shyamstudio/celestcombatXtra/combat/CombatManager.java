@@ -15,7 +15,11 @@ import org.bukkit.inventory.PlayerInventory;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
 import com.shyamstudio.celestcombatXtra.Scheduler;
+import com.shyamstudio.celestcombatXtra.configs.ApplyWhen;
+import com.shyamstudio.celestcombatXtra.configs.ConfigCompat;
 import com.shyamstudio.celestcombatXtra.configs.WindchargeConfigPaths;
+import com.shyamstudio.celestcombatXtra.features.poi.PoiDefinition;
+import com.shyamstudio.celestcombatXtra.features.poi.PoiManager;
 import com.shyamstudio.celestcombatXtra.cooldown.ItemCooldownManager;
 import com.shyamstudio.celestcombatXtra.hooks.husksync.HuskSyncHook;
 import com.shyamstudio.celestcombatXtra.language.ColorUtil;
@@ -51,7 +55,7 @@ public class CombatManager {
     private long combatDurationSeconds;
     private boolean disableFlightInCombat;
     private long enderPearlCooldownTicks;
-    private long enderPearlCooldownSeconds;
+    @Getter private long enderPearlCooldownSeconds;
     private Map<String, Boolean> worldEnderPearlSettings = new ConcurrentHashMap<>();
     private boolean enderPearlInCombatOnly;
     private boolean enderPearlEnabled;
@@ -59,13 +63,14 @@ public class CombatManager {
 
     // Trident configuration cache
     private long tridentCooldownTicks;
-    private long tridentCooldownSeconds;
+    @Getter private long tridentCooldownSeconds;
     private Map<String, Boolean> worldTridentSettings = new ConcurrentHashMap<>();
     private boolean tridentInCombatOnly;
     private boolean tridentEnabled;
     private boolean refreshCombatOnTridentLand;
     private Map<String, Boolean> worldTridentBannedSettings = new ConcurrentHashMap<>();
     private boolean refreshCombatOnWindChargeThrow;
+    private boolean refreshCombatOnSpearLunge;
 
     // Cleanup task for expired cooldowns
     private Scheduler.Task cleanupTask;
@@ -92,29 +97,12 @@ public class CombatManager {
         this.combatDurationSeconds = combatDurationTicks / 20;
         this.disableFlightInCombat = plugin.getConfig().getBoolean("combat.disable_flight", true);
 
-        this.enderPearlCooldownTicks = plugin.getTimeFromConfig(getEnderPearlCooldownPath("duration"), "10s");
-        this.enderPearlCooldownSeconds = enderPearlCooldownTicks / 20;
-        this.enderPearlEnabled = plugin.getConfig().getBoolean(getEnderPearlCooldownPath("enabled"), true);
-        this.enderPearlInCombatOnly = plugin.getConfig().getBoolean(getEnderPearlCooldownPath("in_combat_only"), true);
+        loadPearlAndTridentSettings();
         this.refreshCombatOnPearlLand = plugin.getConfig().getBoolean("enderpearl.refresh_combat_on_land", false);
-
-        String tridentCooldownDurationPath = plugin.getConfig().contains("trident.cooldown.duration")
-                ? "trident.cooldown.duration"
-                : "trident_cooldown.duration";
-        String tridentCooldownEnabledPath = plugin.getConfig().contains("trident.cooldown.enabled")
-                ? "trident.cooldown.enabled"
-                : "trident_cooldown.enabled";
-        String tridentCooldownInCombatOnlyPath = plugin.getConfig().contains("trident.cooldown.in_combat_only")
-                ? "trident.cooldown.in_combat_only"
-                : "trident_cooldown.in_combat_only";
-
-        this.tridentCooldownTicks = plugin.getTimeFromConfig(tridentCooldownDurationPath, "10s");
-        this.tridentCooldownSeconds = tridentCooldownTicks / 20;
-        this.tridentEnabled = plugin.getConfig().getBoolean(tridentCooldownEnabledPath, true);
-        this.tridentInCombatOnly = plugin.getConfig().getBoolean(tridentCooldownInCombatOnlyPath, true);
         this.refreshCombatOnTridentLand = plugin.getConfig().getBoolean("trident.refresh_combat_on_land", false);
         this.refreshCombatOnWindChargeThrow = plugin.getConfig().getBoolean(
                 WindchargeConfigPaths.root(plugin.getConfig()) + ".refresh_combat_on_throw", false);
+        this.refreshCombatOnSpearLunge = plugin.getConfig().getBoolean("spear_control.refresh_combat_on_lunge", false);
 
         // Load per-world settings
         loadWorldTridentSettings();
@@ -176,10 +164,7 @@ public class CombatManager {
         worldTridentBannedSettings.clear();
 
         // Load cooldown settings per world
-        String tridentWorldsPath = plugin.getConfig().isConfigurationSection("trident.cooldown.worlds")
-                ? "trident.cooldown.worlds"
-                : "trident_cooldown.worlds";
-
+        String tridentWorldsPath = ConfigCompat.tridentWorldsPath(plugin.getConfig());
         if (plugin.getConfig().isConfigurationSection(tridentWorldsPath)) {
             for (String worldName : Objects.requireNonNull(plugin.getConfig().getConfigurationSection(tridentWorldsPath)).getKeys(false)) {
                 boolean enabled = plugin.getConfig().getBoolean(tridentWorldsPath + "." + worldName, true);
@@ -187,13 +172,7 @@ public class CombatManager {
             }
         }
 
-        // Load banned settings per world
-        if (plugin.getConfig().isConfigurationSection("trident.banned_worlds")) {
-            for (String worldName : Objects.requireNonNull(plugin.getConfig().getConfigurationSection("trident.banned_worlds")).getKeys(false)) {
-                boolean banned = plugin.getConfig().getBoolean("trident.banned_worlds." + worldName, false);
-                worldTridentBannedSettings.put(worldName, banned);
-            }
-        }
+        loadTridentBannedWorlds();
 
         // plugin.getLogger().info("Loaded world-specific trident settings: " + worldTridentSettings);
     }
@@ -204,54 +183,70 @@ public class CombatManager {
         this.combatDurationSeconds = combatDurationTicks / 20;
         this.disableFlightInCombat = plugin.getConfig().getBoolean("combat.disable_flight", true);
 
-        this.enderPearlCooldownTicks = plugin.getTimeFromConfig(getEnderPearlCooldownPath("duration"), "10s");
-        this.enderPearlCooldownSeconds = enderPearlCooldownTicks / 20;
-        this.enderPearlEnabled = plugin.getConfig().getBoolean(getEnderPearlCooldownPath("enabled"), true);
-        this.enderPearlInCombatOnly = plugin.getConfig().getBoolean(getEnderPearlCooldownPath("in_combat_only"), true);
+        loadPearlAndTridentSettings();
         this.refreshCombatOnPearlLand = plugin.getConfig().getBoolean("enderpearl.refresh_combat_on_land", false);
-        loadWorldEnderPearlSettings();
-
-        String tridentCooldownDurationPath = plugin.getConfig().contains("trident.cooldown.duration")
-                ? "trident.cooldown.duration"
-                : "trident_cooldown.duration";
-        String tridentCooldownEnabledPath = plugin.getConfig().contains("trident.cooldown.enabled")
-                ? "trident.cooldown.enabled"
-                : "trident_cooldown.enabled";
-        String tridentCooldownInCombatOnlyPath = plugin.getConfig().contains("trident.cooldown.in_combat_only")
-                ? "trident.cooldown.in_combat_only"
-                : "trident_cooldown.in_combat_only";
-
-        this.tridentCooldownTicks = plugin.getTimeFromConfig(tridentCooldownDurationPath, "10s");
-        this.tridentCooldownSeconds = tridentCooldownTicks / 20;
-        this.tridentEnabled = plugin.getConfig().getBoolean(tridentCooldownEnabledPath, true);
-        this.tridentInCombatOnly = plugin.getConfig().getBoolean(tridentCooldownInCombatOnlyPath, true);
         this.refreshCombatOnTridentLand = plugin.getConfig().getBoolean("trident.refresh_combat_on_land", false);
         this.refreshCombatOnWindChargeThrow = plugin.getConfig().getBoolean(
                 WindchargeConfigPaths.root(plugin.getConfig()) + ".refresh_combat_on_throw", false);
+        this.refreshCombatOnSpearLunge = plugin.getConfig().getBoolean("spear_control.refresh_combat_on_lunge", false);
+        loadWorldEnderPearlSettings();
         loadWorldTridentSettings();
         loadBossBarConfig();
     }
 
+    private void loadPearlAndTridentSettings() {
+        String pearlDurationPath;
+        Object pearlCooldown = plugin.getConfig().get("enderpearl.cooldown");
+        if (pearlCooldown instanceof org.bukkit.configuration.ConfigurationSection) {
+            pearlDurationPath = "enderpearl.cooldown.duration";
+        } else if (plugin.getConfig().contains("enderpearl.cooldown")) {
+            pearlDurationPath = "enderpearl.cooldown";
+        } else {
+            pearlDurationPath = ConfigCompat.enderPearlPath("duration", plugin.getConfig());
+        }
+        this.enderPearlCooldownTicks = plugin.getTimeFromConfig(pearlDurationPath, "1s");
+        this.enderPearlCooldownSeconds = enderPearlCooldownTicks / 20;
+        this.enderPearlEnabled = ConfigCompat.enderPearlFeatureEnabled(plugin.getConfig());
+        ApplyWhen pearlWhen = ConfigCompat.applyWhen(plugin.getConfig(), "enderpearl", ApplyWhen.ALWAYS);
+        this.enderPearlInCombatOnly = pearlWhen == ApplyWhen.IN_COMBAT;
 
-    // Add this method to load world-specific settings
+        String tridentDurationPath = ConfigCompat.tridentCooldownDurationPath(plugin.getConfig());
+        this.tridentCooldownTicks = plugin.getTimeFromConfig(tridentDurationPath, "10s");
+        this.tridentCooldownSeconds = tridentCooldownTicks / 20;
+        this.tridentEnabled = ConfigCompat.tridentFeatureEnabled(plugin.getConfig());
+        ApplyWhen tridentWhen = ConfigCompat.applyWhen(plugin.getConfig(), "trident", ApplyWhen.IN_COMBAT);
+        this.tridentInCombatOnly = tridentWhen == ApplyWhen.IN_COMBAT;
+    }
+
+    private void loadTridentBannedWorlds() {
+        var config = plugin.getConfig();
+        java.util.List<String> bannedList = config.getStringList("trident.banned_worlds");
+        if (!bannedList.isEmpty()) {
+            for (String worldName : bannedList) {
+                if (worldName != null && !worldName.isBlank()) {
+                    worldTridentBannedSettings.put(worldName, true);
+                }
+            }
+            return;
+        }
+        if (config.isConfigurationSection("trident.banned_worlds")) {
+            for (String worldName : Objects.requireNonNull(config.getConfigurationSection("trident.banned_worlds")).getKeys(false)) {
+                boolean banned = config.getBoolean("trident.banned_worlds." + worldName, false);
+                worldTridentBannedSettings.put(worldName, banned);
+            }
+        }
+    }
+
     private void loadWorldEnderPearlSettings() {
         worldEnderPearlSettings.clear();
 
-        String worldsPath = getEnderPearlCooldownPath("worlds");
+        String worldsPath = ConfigCompat.enderPearlWorldsPath(plugin.getConfig());
         if (plugin.getConfig().isConfigurationSection(worldsPath)) {
             for (String worldName : Objects.requireNonNull(plugin.getConfig().getConfigurationSection(worldsPath)).getKeys(false)) {
                 boolean enabled = plugin.getConfig().getBoolean(worldsPath + "." + worldName, true);
                 worldEnderPearlSettings.put(worldName, enabled);
             }
         }
-    }
-
-    private String getEnderPearlCooldownPath(String suffix) {
-        String nestedPath = "enderpearl.cooldown." + suffix;
-        if (plugin.getConfig().contains(nestedPath) || plugin.getConfig().isConfigurationSection(nestedPath)) {
-            return nestedPath;
-        }
-        return "enderpearl_cooldown." + suffix;
     }
 
     private void startGlobalCountdownTimer() {
@@ -272,7 +267,18 @@ public class CombatManager {
                 // Check if combat has expired
                 if (currentTime > combatEndTime) {
                     Player player = Bukkit.getPlayer(playerUUID);
-                    if (player != null && player.isOnline()) {
+                    boolean stayViaPoi = player != null && player.isOnline() && isPoiCombat(player);
+                    if (stayViaPoi) {
+                        // timed tag ended but POI still forces combat
+                        playersInCombat.remove(playerUUID);
+                        combatOpponents.remove(playerUUID);
+                        pruneOpponentGroup(playerUUID);
+                        Scheduler.Task task = combatTasks.remove(playerUUID);
+                        if (task != null) {
+                            task.cancel();
+                        }
+                        toUpdate.add(playerUUID);
+                    } else if (player != null && player.isOnline()) {
                         removeFromCombat(player);
                     } else {
                         // Player is offline, clean up
@@ -287,6 +293,15 @@ public class CombatManager {
                     continue;
                 }
                 toUpdate.add(playerUUID);
+            }
+
+            PoiManager poiManager = plugin.getPoiManager();
+            if (poiManager != null && poiManager.isEnabled()) {
+                for (Player online : Bukkit.getOnlinePlayers()) {
+                    if (poiManager.isInPoiCombat(online)) {
+                        toUpdate.add(online.getUniqueId());
+                    }
+                }
             }
 
             // Include players with pearl or trident cooldown (even when not in combat)
@@ -327,8 +342,9 @@ public class CombatManager {
         if (player == null || !player.isOnline()) return;
 
         UUID playerUUID = player.getUniqueId();
-        boolean inCombat = playersInCombat.containsKey(playerUUID) &&
-                currentTime <= playersInCombat.get(playerUUID);
+        boolean timedCombat = hasTimedCombat(player, currentTime);
+        boolean poiCombat = isPoiCombat(player);
+        boolean inCombat = timedCombat || poiCombat;
         boolean hasPearlCooldown = enderPearlCooldowns.containsKey(playerUUID) &&
                 currentTime <= enderPearlCooldowns.get(playerUUID);
         boolean hasTridentCooldown = tridentCooldowns.containsKey(playerUUID) &&
@@ -342,6 +358,21 @@ public class CombatManager {
         placeholders.put("player", player.getName());
 
         if (inCombat) {
+            if (poiCombat) {
+                PoiDefinition poi = activePoi(player);
+                if (poi != null) {
+                    placeholders.put("poi_name", poi.displayName());
+                    placeholders.put("poi_id", poi.id());
+                } else {
+                    placeholders.put("poi_name", "?");
+                    placeholders.put("poi_id", "?");
+                }
+                sendPhase1MergedActionBar(player, "combat_poi_countdown", placeholders);
+                combatNametagManager.refresh(player);
+                updatePoiCombatBossBar(player, placeholders);
+                return;
+            }
+
             int remainingCombatTime = getRemainingCombatTime(player, currentTime);
             placeholders.putAll(buildCombatDisplayPlaceholders(player, remainingCombatTime));
 
@@ -430,6 +461,62 @@ public class CombatManager {
         bar.setTitle(title);
         bar.setProgress(Math.max(0, Math.min(1, remainingSeconds / (double) combatDurationSeconds)));
         bar.setVisible(true);
+    }
+
+    private void updatePoiCombatBossBar(Player player, Map<String, String> placeholders) {
+        if (!bossBarEnabled || player == null || !player.isOnline()) return;
+
+        BossBar bar = combatBossBars.computeIfAbsent(player.getUniqueId(), u -> {
+            BossBar b = Bukkit.createBossBar("", bossBarColor, bossBarStyle);
+            b.addPlayer(player);
+            return b;
+        });
+
+        String title = plugin.getLanguageManager().getBossBarTitle("combat_poi_bossbar", placeholders);
+        if (title == null) {
+            String name = placeholders.getOrDefault("poi_name", "?");
+            title = ColorUtil.translateHexColorCodes(
+                    org.bukkit.ChatColor.translateAlternateColorCodes('&',
+                            "&#4A90E2Combat: &#FFFFFFUntil you leave " + name));
+        }
+        bar.setTitle(title);
+        bar.setProgress(1.0);
+        bar.setVisible(true);
+    }
+
+    private boolean isPoiCombat(Player player) {
+        PoiManager poiManager = plugin.getPoiManager();
+        return poiManager != null && poiManager.isInPoiCombat(player);
+    }
+
+    private PoiDefinition activePoi(Player player) {
+        PoiManager poiManager = plugin.getPoiManager();
+        return poiManager != null ? poiManager.getActivePoi(player) : null;
+    }
+
+    private boolean hasTimedCombat(Player player, long currentTime) {
+        if (player == null) return false;
+        UUID uuid = player.getUniqueId();
+        Long end = playersInCombat.get(uuid);
+        return end != null && currentTime <= end;
+    }
+
+    /** Called when a player enters a POI zone. */
+    public void onPoiEnter(Player player, PoiDefinition poi) {
+        if (player == null) return;
+        if (shouldDisableFlight(player) && player.isFlying()) {
+            player.setFlying(false);
+        }
+        combatNametagManager.refresh(player);
+    }
+
+    /** Called when a player leaves a POI zone. */
+    public void onPoiLeave(Player player) {
+        if (player == null) return;
+        if (!hasTimedCombat(player, System.currentTimeMillis())) {
+            combatNametagManager.clear(player);
+            clearCombatBossBar(player);
+        }
     }
 
     private void clearCombatBossBar(Player player) {
@@ -675,6 +762,13 @@ public class CombatManager {
         return true;
     }
 
+    /** Copy of everyone this player is currently fighting (empty if none). */
+    public Set<UUID> getCombatOpponentIds(Player player) {
+        if (player == null) return Collections.emptySet();
+        Set<UUID> opponents = combatOpponentGroups.get(player.getUniqueId());
+        return opponents == null ? Collections.emptySet() : new HashSet<>(opponents);
+    }
+
     public Player getCombatOpponent(Player player) {
         if (player == null) return null;
 
@@ -689,6 +783,10 @@ public class CombatManager {
 
     public boolean isInCombat(Player player) {
         if (player == null) return false;
+
+        if (isPoiCombat(player)) {
+            return true;
+        }
 
         UUID playerUUID = player.getUniqueId();
         if (!playersInCombat.containsKey(playerUUID)) {
@@ -795,20 +893,24 @@ public class CombatManager {
 
     public void refreshCombatOnPearlLand(Player player) {
         if (player == null || !refreshCombatOnPearlLand) return;
+        extendCombatTimerIfTagged(player, "pearl landing");
+    }
 
-        // Only refresh if player is already in combat
+    public void refreshCombatOnSpearLunge(Player player) {
+        if (player == null || !refreshCombatOnSpearLunge) return;
+        extendCombatTimerIfTagged(player, "spear lunge");
+    }
+
+    private void extendCombatTimerIfTagged(Player player, String reason) {
         if (!isInCombat(player)) return;
 
         UUID playerUUID = player.getUniqueId();
         long newEndTime = System.currentTimeMillis() + (combatDurationSeconds * 1000L);
         long currentEndTime = playersInCombat.getOrDefault(playerUUID, 0L);
 
-        // Only extend the combat time, don't shorten it
         if (newEndTime > currentEndTime) {
             playersInCombat.put(playerUUID, newEndTime);
-
-            // Debug message if debug is enabled
-            plugin.debug("Refreshed combat time for " + player.getName() + " due to pearl landing");
+            plugin.debug("Refreshed combat time for " + player.getName() + " due to " + reason);
         }
     }
 
@@ -827,7 +929,7 @@ public class CombatManager {
     }
 
     /** Ticks for {@link Player#setCooldown} (20 ticks = 1 second). */
-    private int getRemainingEnderPearlCooldownTicks(Player player) {
+    public int getRemainingEnderPearlCooldownTicks(Player player) {
         if (player == null) return 0;
         UUID playerUUID = player.getUniqueId();
         if (!enderPearlCooldowns.containsKey(playerUUID)) return 0;
@@ -935,9 +1037,13 @@ public class CombatManager {
 
     public boolean isTridentBanned(Player player) {
         if (player == null) return false;
+        return isTridentBannedInWorld(player.getWorld().getName());
+    }
 
-        // Check world-specific ban settings
-        String worldName = player.getWorld().getName();
+    public boolean isTridentBannedInWorld(String worldName) {
+        if (worldName == null) {
+            return false;
+        }
         return worldTridentBannedSettings.getOrDefault(worldName, false);
     }
 
@@ -980,7 +1086,7 @@ public class CombatManager {
     }
 
     /** Ticks for {@link Player#setCooldown} (20 ticks = 1 second). */
-    private int getRemainingTridentCooldownTicks(Player player) {
+    public int getRemainingTridentCooldownTicks(Player player) {
         if (player == null) return 0;
         UUID playerUUID = player.getUniqueId();
         if (!tridentCooldowns.containsKey(playerUUID)) return 0;

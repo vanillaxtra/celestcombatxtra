@@ -18,6 +18,10 @@ import org.bukkit.entity.Snowball;
 import org.bukkit.entity.Egg;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
+import com.shyamstudio.celestcombatXtra.configs.ApplyWhen;
+import com.shyamstudio.celestcombatXtra.configs.DedicatedModuleMaterials;
+import com.shyamstudio.celestcombatXtra.configs.BlockUsageWhen;
+import com.shyamstudio.celestcombatXtra.configs.ConfigCompat;
 import com.shyamstudio.celestcombatXtra.configs.RestrictionConfigPaths;
 import com.shyamstudio.celestcombatXtra.cooldown.ItemCooldownManager;
 import com.shyamstudio.celestcombatXtra.cooldown.ItemCooldownManager.CooldownKey;
@@ -48,7 +52,6 @@ public final class GeneralItemCooldownListener implements Listener {
   private final MessageService messageService;
 
   private boolean enabled;
-  private boolean cooldownedItemsEnabled;
   private final Map<Material, List<GeneralCooldownDefinition>> defsByMaterial = new ConcurrentHashMap<>();
   private MaceRestrictionSettings maceSettings;
 
@@ -66,10 +69,9 @@ public final class GeneralItemCooldownListener implements Listener {
    */
   public List<String> reloadFromConfig() {
     String ir = RestrictionConfigPaths.itemRestrictionsRoot(plugin.getConfig());
-    boolean masterIr = plugin.getConfig().getBoolean(ir + ".enabled", true);
-    this.cooldownedItemsEnabled = plugin.getConfig().getBoolean(ir + ".cooldowned_items.enabled", true)
-            || plugin.getConfig().getBoolean("general_item_cooldowns.enabled", false);
-    this.enabled = masterIr && this.cooldownedItemsEnabled;
+    boolean masterIr = plugin.getConfig().getBoolean(ir + ".enabled", false)
+        || plugin.getConfig().getBoolean("general_item_cooldowns.enabled", false);
+    this.enabled = masterIr;
     this.maceSettings = loadMaceSettings();
     return loadDefinitions();
   }
@@ -98,9 +100,8 @@ public final class GeneralItemCooldownListener implements Listener {
     long durationTicks = plugin.getTimeFormatter().parseTimeToTicks(durationStr, 5L * 20L);
     long cooldownMs = Math.max(0L, durationTicks * 50L);
 
-    boolean allowOutOfCombat = useNewBlock
-            ? plugin.getConfig().getBoolean("mace.allow_out_of_combat", true)
-            : !plugin.getConfig().getBoolean("mace_restrictions.disable_out_of_combat", false);
+    ApplyWhen maceWhen = ConfigCompat.applyWhen(plugin.getConfig(), "mace", ApplyWhen.ALWAYS);
+    boolean allowOutOfCombat = maceWhen == ApplyWhen.ALWAYS;
 
     return new MaceRestrictionSettings(maceEnabled, mode, cooldownMs, allowOutOfCombat);
   }
@@ -109,7 +110,7 @@ public final class GeneralItemCooldownListener implements Listener {
     defsByMaterial.clear();
     List<String> skippedReserved = new ArrayList<>();
 
-    if (!cooldownedItemsEnabled) {
+    if (!enabled) {
       return skippedReserved;
     }
 
@@ -129,11 +130,11 @@ public final class GeneralItemCooldownListener implements Listener {
         continue;
       }
 
-      if (isReservedCooldownMaterial(material)) {
+      if (DedicatedModuleMaterials.hasDedicatedModule(material)) {
         skippedReserved.add(material.name());
         plugin.getLogger().warning(
             "[CelestCombatXtra] Ignoring cooldowned_items entry for " + material.name()
-                + " — use enderpearl, trident, windcharge, elytra/item_restrictions, mace, or spear_control config instead.");
+                + " — use " + DedicatedModuleMaterials.dedicatedSectionHint(material.name()) + " instead.");
         continue;
       }
 
@@ -150,10 +151,11 @@ public final class GeneralItemCooldownListener implements Listener {
         }
       }
 
-      boolean disableInCombat = parseConfigBool(raw, "disable_in_combat", false);
-      boolean disableOutOfCombat = parseConfigBool(raw, "disable_out_of_combat", false);
-      // When false: cooldown rules only apply while the player is in combat.
-      boolean applyCooldownOutOfCombat = parseConfigBool(raw, "cooldown_out_of_combat", true);
+      BlockUsageWhen blockUsage = ConfigCompat.entryBlockUsage(raw);
+      boolean disableInCombat = blockUsage == BlockUsageWhen.IN_COMBAT || blockUsage == BlockUsageWhen.ALWAYS;
+      boolean disableOutOfCombat = blockUsage == BlockUsageWhen.OUT_OF_COMBAT || blockUsage == BlockUsageWhen.ALWAYS;
+      ApplyWhen scope = ConfigCompat.entryCooldownScope(raw, ApplyWhen.ALWAYS);
+      boolean applyCooldownOutOfCombat = scope == ApplyWhen.ALWAYS;
 
       long durationMs = parseCooldownDurationMs(raw);
       if (durationMs <= 0) continue;
@@ -164,19 +166,6 @@ public final class GeneralItemCooldownListener implements Listener {
       );
     }
     return skippedReserved;
-  }
-
-  /**
-   * Items that already have dedicated cooldown / combat modules — never stack custom cooldown entries.
-   */
-  private static boolean isReservedCooldownMaterial(Material material) {
-    if (material == null) return false;
-    return material == Material.ENDER_PEARL
-        || material == Material.TRIDENT
-        || material == Material.WIND_CHARGE
-        || material == Material.ELYTRA
-        || material == Material.MACE
-        || SpearMaterials.isSpear(material);
   }
 
   private static boolean parseConfigBool(Map<?, ?> raw, String key, boolean defaultValue) {
@@ -615,7 +604,7 @@ public final class GeneralItemCooldownListener implements Listener {
     if (!(item.getItemMeta() instanceof PotionMeta meta)) return null;
 
     try {
-      return meta.getBasePotionData().getType();
+      return meta.getBasePotionType();
     } catch (Exception ignored) {
       return null;
     }

@@ -30,6 +30,7 @@ import org.bukkit.inventory.ShapelessRecipe;
 import org.bukkit.inventory.meta.BundleMeta;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
+import com.shyamstudio.celestcombatXtra.configs.ConfigCompat;
 import com.shyamstudio.celestcombatXtra.Scheduler;
 
 import java.util.ArrayList;
@@ -86,7 +87,9 @@ public final class ItemLimiterListener implements Listener {
 
   private void startPeriodicScan() {
     if (periodicTask != null) periodicTask.cancel();
-    long interval = Math.max(1, plugin.getConfig().getLong("item_limiter.scan_interval_ticks", 10L));
+    long interval = ConfigCompat.durationTicks(
+        plugin.getConfig(), plugin.getTimeFormatter(),
+        "item_limiter.scan_interval", "item_limiter.scan_interval_ticks", 10L);
     int perTick = Math.max(1, plugin.getConfig().getInt("item_limiter.players_per_tick", 8));
     periodicTask = Scheduler.runTaskTimer(() -> {
       if (!enabled()) return;
@@ -131,7 +134,10 @@ public final class ItemLimiterListener implements Listener {
 
   private void deny(Player player, Material material, int limit) {
     long now = System.currentTimeMillis();
-    long cooldownMs = plugin.getConfig().getLong("item_limiter.deny_message_cooldown_ticks", 100L) * 50L;
+    long denyTicks = ConfigCompat.durationTicks(
+        plugin.getConfig(), plugin.getTimeFormatter(),
+        "item_limiter.deny_message_cooldown", "item_limiter.deny_message_cooldown_ticks", 100L);
+    long cooldownMs = denyTicks * 50L;
     Map<Material, Long> last = lastDenyTimeByPlayer.computeIfAbsent(player.getUniqueId(), u -> new ConcurrentHashMap<>());
     Long lastTime = last.get(material);
     if (lastTime != null && (now - lastTime) < cooldownMs) return;
@@ -505,7 +511,10 @@ public final class ItemLimiterListener implements Listener {
   public void onSwapHands(PlayerSwapHandItemsEvent event) {
     Player player = event.getPlayer();
     if (!enabledInWorld(player.getWorld().getName())) return;
-    int graceTicks = Math.max(5, plugin.getConfig().getInt("item_limiter.swap_grace_ticks", 20));
+    int graceTicks = ConfigCompat.durationTicksInt(
+        plugin.getConfig(), plugin.getTimeFormatter(),
+        "item_limiter.swap_grace", "item_limiter.swap_grace_ticks", 20);
+    graceTicks = Math.max(5, graceTicks);
     swapGracePlayers.add(player.getUniqueId());
     Scheduler.runTaskLater(() -> swapGracePlayers.remove(player.getUniqueId()), graceTicks);
   }

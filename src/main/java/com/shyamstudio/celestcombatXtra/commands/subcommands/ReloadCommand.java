@@ -44,6 +44,10 @@ public class ReloadCommand extends BaseCommand {
         plugin.getKillRewardManager().loadConfig();
         plugin.getNewbieProtectionManager().reloadConfig();
         plugin.getCombatListeners().reload();
+        if (plugin.getPoiManager() != null) {
+            plugin.getPoiManager().reloadFromConfig();
+            plugin.getPoiManager().rescanOnlinePlayers();
+        }
 
         if (plugin instanceof CelestCombatXtra xtra) {
             List<String> skippedReserved = xtra.reloadPhase1Listeners();

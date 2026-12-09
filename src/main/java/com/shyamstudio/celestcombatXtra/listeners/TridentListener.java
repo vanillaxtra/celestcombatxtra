@@ -22,6 +22,7 @@ import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import org.bukkit.inventory.ItemStack;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
+import com.shyamstudio.celestcombatXtra.configs.ConfigCompat;
 import com.shyamstudio.celestcombatXtra.Scheduler;
 import com.shyamstudio.celestcombatXtra.combat.CombatManager;
 import com.shyamstudio.celestcombatXtra.cooldown.ItemCooldownManager;
@@ -94,6 +95,10 @@ public class TridentListener implements Listener {
 
         ItemStack item = resolveTridentUsed(event);
         if (item == null || item.getType() != Material.TRIDENT) {
+            return;
+        }
+
+        if (!ConfigCompat.tridentFeatureEnabled(plugin.getConfig())) {
             return;
         }
 

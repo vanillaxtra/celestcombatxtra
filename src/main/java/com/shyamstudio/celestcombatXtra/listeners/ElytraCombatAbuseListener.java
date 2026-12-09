@@ -15,7 +15,6 @@ import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
-import com.shyamstudio.celestcombatXtra.configs.RestrictionConfigPaths;
 import com.shyamstudio.celestcombatXtra.Scheduler;
 import com.shyamstudio.celestcombatXtra.api.events.CombatEndEvent;
 import com.shyamstudio.celestcombatXtra.api.events.CombatEvent;
@@ -23,7 +22,6 @@ import com.shyamstudio.celestcombatXtra.combat.CombatManager;
 import com.shyamstudio.celestcombatXtra.cooldown.UseCooldowns;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -69,13 +67,6 @@ public final class ElytraCombatAbuseListener implements Listener {
     return plugin.getConfig().getBoolean("combat.item_restrictions.elytra_abuse.enabled", true);
   }
 
-  private boolean requireElytraInDisabledList() {
-    if (usesNewElytraConfig()) {
-      return plugin.getConfig().getBoolean("elytra.require_elytra_in_disabled_list", false);
-    }
-    return false;
-  }
-
   private int strikesBeforeAction() {
     if (usesNewElytraConfig()) {
       return Math.max(1, plugin.getConfig().getInt("elytra.abuse_prevention.strikes_before_action", 2));
@@ -85,6 +76,11 @@ public final class ElytraCombatAbuseListener implements Listener {
 
   private int tempBreakSeconds() {
     if (usesNewElytraConfig()) {
+      if (plugin.getConfig().contains("elytra.abuse_prevention.temp_break_duration")) {
+        long ticks = plugin.getTimeFormatter().parseTimeToTicks(
+            plugin.getConfig().getString("elytra.abuse_prevention.temp_break_duration", "10s"), 200L);
+        return (int) Math.max(1L, ticks / 20L);
+      }
       return plugin.getConfig().getInt("elytra.abuse_prevention.temp_break_duration_seconds", 30);
     }
     return plugin.getConfig().getInt("combat.item_restrictions.elytra_abuse.temp_break_duration_seconds", 30);
@@ -156,14 +152,7 @@ public final class ElytraCombatAbuseListener implements Listener {
     handleStrike(player);
   }
 
-  private String itemRestrictionsRoot() {
-    return RestrictionConfigPaths.itemRestrictionsRoot(plugin.getConfig());
-  }
-
   private boolean isFeatureEnabled() {
-    String ir = itemRestrictionsRoot();
-    if (!plugin.getConfig().getBoolean(ir + ".enabled", true)) return false;
-    if (!plugin.getConfig().getBoolean(ir + ".disabled_items.enabled", true)) return false;
     return isElytraModuleEnabled();
   }
 
@@ -293,23 +282,9 @@ public final class ElytraCombatAbuseListener implements Listener {
     return true;
   }
 
-  /** Player wears elytra and passes disabled-list rule when required. */
   private boolean playerWearsElytra(Player player) {
     ItemStack chest = player.getInventory().getChestplate();
-    if (chest == null || chest.getType() != Material.ELYTRA) return false;
-    if (requireElytraInDisabledList()) {
-      return elytraListedInDisabledItems();
-    }
-    return true;
-  }
-
-  private boolean elytraListedInDisabledItems() {
-    String ir = itemRestrictionsRoot();
-    List<String> disabled = plugin.getConfig().getStringList(ir + ".disabled_items.items");
-    if (disabled.isEmpty()) {
-      disabled = plugin.getConfig().getStringList(ir + ".disabled_items");
-    }
-    return disabled.stream().anyMatch(entry -> Material.ELYTRA.name().equalsIgnoreCase(entry));
+    return chest != null && chest.getType() == Material.ELYTRA;
   }
 
   private void sendBlockedActionBar(Player player) {

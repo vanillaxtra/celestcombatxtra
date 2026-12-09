@@ -13,6 +13,7 @@ import com.shyamstudio.celestcombatXtra.hooks.protection.LandsHook;
 import com.shyamstudio.celestcombatXtra.hooks.protection.WorldGuardHook;
 import com.shyamstudio.celestcombatXtra.language.LanguageManager;
 import com.shyamstudio.celestcombatXtra.language.MessageService;
+import com.shyamstudio.celestcombatXtra.features.poi.PoiManager;
 import com.shyamstudio.celestcombatXtra.listeners.CombatDimensionListener;
 import com.shyamstudio.celestcombatXtra.listeners.CombatListeners;
 import com.shyamstudio.celestcombatXtra.listeners.EnderPearlListener;
@@ -21,9 +22,11 @@ import com.shyamstudio.celestcombatXtra.listeners.ElytraCombatAbuseListener;
 import com.shyamstudio.celestcombatXtra.listeners.EnchantLimiterListener;
 import com.shyamstudio.celestcombatXtra.listeners.ExplosiveControlsListener;
 import com.shyamstudio.celestcombatXtra.listeners.ItemRestrictionListener;
+import com.shyamstudio.celestcombatXtra.listeners.PoiCombatListener;
 import com.shyamstudio.celestcombatXtra.listeners.TridentListener;
 import com.shyamstudio.celestcombatXtra.protection.NewbieProtectionManager;
 import com.shyamstudio.celestcombatXtra.rewards.KillRewardManager;
+import com.shyamstudio.celestcombatXtra.configs.ConfigValidator;
 import com.shyamstudio.celestcombatXtra.updates.ConfigUpdater;
 import com.shyamstudio.celestcombatXtra.updates.LanguageUpdater;
 import com.shyamstudio.celestcombatXtra.updates.UpdateChecker;
@@ -59,11 +62,13 @@ public class CelestCombatPro extends JavaPlugin {
   private TridentListener tridentListener;
   private DeathAnimationManager deathAnimationManager;
   private NewbieProtectionManager newbieProtectionManager;
+  private com.shyamstudio.celestcombatXtra.protection.AntiCleanManager antiCleanManager;
   private WorldGuardHook worldGuardHook;
   private GriefPreventionHook griefPreventionHook;
   private LandsHook landsHook;
   private HuskSyncHook huskSyncHook;
   private CombatAPIImpl combatAPI;
+  private PoiManager poiManager;
 
   public static boolean hasWorldGuard = false;
   public static boolean hasGriefPrevention = false;
@@ -90,10 +95,12 @@ public class CelestCombatPro extends JavaPlugin {
 
     deathAnimationManager = new DeathAnimationManager(this);
     combatManager = new CombatManager(this);
+    poiManager = new PoiManager(this);
     killRewardManager = new KillRewardManager(this);
     newbieProtectionManager = new NewbieProtectionManager(this);
     combatListeners = new CombatListeners(this);
     getServer().getPluginManager().registerEvents(combatListeners, this);
+    getServer().getPluginManager().registerEvents(new PoiCombatListener(this), this);
 
     enderchestLister = new EnderchestLister(this);
     getServer().getPluginManager().registerEvents(enderchestLister, this);
@@ -109,6 +116,10 @@ public class CelestCombatPro extends JavaPlugin {
     getServer().getPluginManager().registerEvents(new ExplosiveControlsListener(this), this);
     getServer().getPluginManager().registerEvents(new EnchantLimiterListener(this), this);
     getServer().getPluginManager().registerEvents(new CombatDimensionListener(this, combatManager), this);
+    getServer().getPluginManager().registerEvents(
+        new com.shyamstudio.celestcombatXtra.listeners.CombatMountListener(this, combatManager), this);
+    antiCleanManager = new com.shyamstudio.celestcombatXtra.protection.AntiCleanManager(this, combatManager);
+    getServer().getPluginManager().registerEvents(antiCleanManager, this);
 
     // soft-depends can enable after us; wait until every plugin has finished onEnable
     getServer().getPluginManager().registerEvents(new org.bukkit.event.Listener() {
@@ -172,6 +183,14 @@ public class CelestCombatPro extends JavaPlugin {
       newbieProtectionManager.shutdown();
     }
 
+    if (antiCleanManager != null) {
+      antiCleanManager.shutdown();
+    }
+
+    if (poiManager != null) {
+      poiManager.shutdown();
+    }
+
     CelestCombatAPI.shutdown();
 
     getLogger().info("CelestCombat Xtra has been disabled!");
@@ -202,13 +221,25 @@ public class CelestCombatPro extends JavaPlugin {
   private void initializeProtectionIntegrations() {
     checkProtectionPlugins();
 
-    if (hasWorldGuard && getConfig().getBoolean("safezone_protection.enabled", true)) {
-      worldGuardHook = new WorldGuardHook(this, combatManager);
-      getServer().getPluginManager().registerEvents(worldGuardHook, this);
-      debug("WorldGuard safezone protection enabled");
+    // WG soft-depend is ready — reload POIs that need region lookups
+    if (poiManager != null) {
+      poiManager.reloadFromConfig();
+      poiManager.rescanOnlinePlayers();
+    }
+
+    if (getConfig().getBoolean("safezone_protection.enabled", false)) {
+      if (hasWorldGuard) {
+        worldGuardHook = new WorldGuardHook(this, combatManager);
+        getServer().getPluginManager().registerEvents(worldGuardHook, this);
+        debug("WorldGuard safezone protection enabled");
+      } else {
+        getLogger().warning("safezone_protection.enabled is true but WorldGuard is not installed.");
+      }
     } else if (hasWorldGuard) {
       getLogger().info("Found WorldGuard but safe zone barrier is disabled in config.");
     }
+
+    ConfigValidator.logIssues(this, ConfigValidator.collectIssues(this));
 
     if (getConfig().getBoolean("claim_protection.enabled", true)) {
       String claimBackend = getConfig().getString("claim_protection.backend", "auto").toLowerCase();

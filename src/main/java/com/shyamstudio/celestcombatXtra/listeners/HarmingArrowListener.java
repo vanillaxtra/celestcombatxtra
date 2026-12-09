@@ -24,7 +24,6 @@ import org.bukkit.potion.PotionType;
 import io.papermc.paper.event.entity.EntityLoadCrossbowEvent;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
-
 import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.List;
@@ -47,7 +46,7 @@ public final class HarmingArrowListener implements Listener {
 
   private boolean noDamage() {
     return plugin.getConfig().getBoolean("harming.no_damage",
-        plugin.getConfig().getBoolean("harming_arrows.no_damage", true));
+        plugin.getConfig().getBoolean("harming_arrows.no_damage", false));
   }
 
   private boolean bowsAllowHarming() {
@@ -66,7 +65,7 @@ public final class HarmingArrowListener implements Listener {
   }
 
   private boolean preventPotions() {
-    return plugin.getConfig().getBoolean("harming.prevent_potions", true);
+    return plugin.getConfig().getBoolean("harming.prevent_potions", false);
   }
 
   @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -198,18 +197,7 @@ public final class HarmingArrowListener implements Listener {
   }
 
   private boolean getIsHarmingFromMeta(PotionMeta meta) {
-    try {
-      PotionType type = meta.getBasePotionType();
-      return isHarmingPotionType(type);
-    } catch (NoSuchMethodError | Exception e) {
-      try {
-        Object type = meta.getBasePotionData().getType();
-        return type != null && (type.toString().equalsIgnoreCase("INSTANT_DAMAGE")
-            || type.toString().toUpperCase().contains("HARMING"));
-      } catch (Exception ignored) {
-        return false;
-      }
-    }
+    return isHarmingPotionType(meta.getBasePotionType());
   }
 
   private boolean isHarmingPotionType(PotionType type) {
@@ -262,7 +250,7 @@ public final class HarmingArrowListener implements Listener {
 
     // Primary: check the arrow's item (most reliable when available)
     try {
-      ItemStack arrowItem = arrow.getItem();
+      ItemStack arrowItem = arrow.getItemStack();
       if (arrowItem != null && !arrowItem.getType().isAir() && isHarmingArrowItem(arrowItem)) return true;
     } catch (Exception ignored) {
     }

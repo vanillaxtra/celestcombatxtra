@@ -45,7 +45,7 @@ public class ConfigUpdater {
         plugin.getLogger().info("Updating config from version " + configVersionStr + " to " + currentVersion);
 
         try {
-            Map<String, Object> userValues = flattenConfig(currentConfig);
+            Map<String, Object> userValues = ConfigValueMigrator.migrate(flattenConfig(currentConfig));
             userValues.remove(CONFIG_VERSION_KEY);
 
             List<String> templateLines = loadDefaultTemplateLines();

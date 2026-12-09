@@ -22,6 +22,8 @@ import org.bukkit.util.Vector;
 import io.papermc.paper.event.player.PlayerArmSwingEvent;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
+import com.shyamstudio.celestcombatXtra.configs.ApplyWhen;
+import com.shyamstudio.celestcombatXtra.configs.ConfigCompat;
 import com.shyamstudio.celestcombatXtra.Scheduler;
 import com.shyamstudio.celestcombatXtra.cooldown.ItemCooldownManager;
 import com.shyamstudio.celestcombatXtra.cooldown.ItemCooldownManager.CooldownKey;
@@ -62,11 +64,8 @@ public final class SpearControlListener implements Listener {
 
   private boolean appliesTo(Player player) {
     if (player == null || player.hasPermission(BYPASS)) return false;
-    if (plugin.getConfig().getBoolean("spear_control.in_combat_only", false)
-        && !plugin.getCombatManager().isInCombat(player)) {
-      return false;
-    }
-    return true;
+    ApplyWhen when = ConfigCompat.applyWhen(plugin.getConfig(), "spear_control", ApplyWhen.ALWAYS);
+    return when.appliesWhile(plugin.getCombatManager().isInCombat(player));
   }
 
   /**
@@ -79,7 +78,7 @@ public final class SpearControlListener implements Listener {
   private boolean shouldBlockLunge(Player player, Material spearMaterial) {
     if (player == null || spearMaterial == null || !SpearMaterials.isSpear(spearMaterial)) return false;
 
-    if (plugin.getConfig().getBoolean("spear_control.disable_spears", false)) {
+    if (plugin.getConfig().getBoolean("spear_control.disable_spears", false) && master()) {
       if (!appliesTo(player)) return false;
       notifySpearDisabled(player);
       return true;
@@ -109,7 +108,7 @@ public final class SpearControlListener implements Listener {
     Material spearMaterial = main.getType();
     CooldownKey key = lungeKey(spearMaterial);
 
-    if (plugin.getConfig().getBoolean("spear_control.disable_spears", false)) {
+    if (plugin.getConfig().getBoolean("spear_control.disable_spears", false) && master()) {
       if (!appliesTo(player)) return;
       event.setCancelled(true);
       blockNextVelocity.add(player.getUniqueId());
@@ -132,6 +131,7 @@ public final class SpearControlListener implements Listener {
     }
 
     cooldownManager.startGeneralCooldown(player, key, cooldownMs);
+    plugin.getCombatManager().refreshCombatOnSpearLunge(player);
   }
 
   /** stop dash velocity when lunge was blocked on cooldown */
@@ -166,7 +166,7 @@ public final class SpearControlListener implements Listener {
     ItemStack item = event.getItem();
     if (item == null || !SpearMaterials.isSpear(item.getType())) return;
 
-    if (!plugin.getConfig().getBoolean("spear_control.disable_spears", false)) return;
+    if (!plugin.getConfig().getBoolean("spear_control.disable_spears", false) || !master()) return;
     if (!appliesTo(player)) return;
 
     event.setCancelled(true);
@@ -199,7 +199,7 @@ public final class SpearControlListener implements Listener {
   @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
   public void onSpearArmSwing(PlayerArmSwingEvent event) {
     if (SpearMaterials.all().isEmpty()) return;
-    if (!plugin.getConfig().getBoolean("spear_control.disable_spears", false)) return;
+    if (!plugin.getConfig().getBoolean("spear_control.disable_spears", false) || !master()) return;
 
     Player player = event.getPlayer();
     ItemStack main = player.getInventory().getItemInMainHand();
@@ -216,6 +216,7 @@ public final class SpearControlListener implements Listener {
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
   public void onSpearDamage(EntityDamageByEntityEvent event) {
     if (SpearMaterials.all().isEmpty()) return;
+    if (!master()) return;
     boolean disableDamage = plugin.getConfig().getBoolean("spear_control.disable_damage", false);
     boolean disableSpears = plugin.getConfig().getBoolean("spear_control.disable_spears", false);
     if (!disableSpears && !disableDamage) return;
