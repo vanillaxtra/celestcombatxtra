@@ -1,242 +1,144 @@
-# CelestCombat-Xtra
+![CelestCombat Xtra - anti combat log plugin for Minecraft](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/banner.png)
 
-[![Version](https://img.shields.io/badge/version-1.4.2-blue.svg)](https://github.com/ptthanh02/CelestCombat)
-[![Platform](https://img.shields.io/badge/Paper-1.21.1--26.3-purple.svg)](https://papermc.io/)
-[![Folia](https://img.shields.io/badge/Folia-Supported-brightgreen.svg)](https://github.com/PaperMC/Folia)
-[![Discord](https://img.shields.io/badge/Discord-Join%20Server-5865F2?logo=discord&logoColor=white)](https://discord.gg/WpYZkrdNVe)
+# CelestCombat Xtra
 
-A comprehensive combat management plugin for **SwordPvP, CrystalPvP, and competitive Minecraft servers**. Prevents combat logging, blocks escape mechanics, integrates with major protection plugins, and provides advanced item restriction systems—all highly configurable.
+[![Modrinth](https://img.shields.io/modrinth/v/celestcombat-xtra?label=version&color=8A63D2)](https://modrinth.com/plugin/celestcombat-xtra)
+[![Downloads](https://img.shields.io/modrinth/dt/celestcombat-xtra?color=1BD96A)](https://modrinth.com/plugin/celestcombat-xtra)
+![Minecraft](https://img.shields.io/badge/Minecraft-1.21--26.4-blue)
+![Folia](https://img.shields.io/badge/Folia-supported-brightgreen)
+[![Discord](https://img.shields.io/badge/Discord-support-5865F2?logo=discord&logoColor=white)](https://discord.gg/qdmSv7usbJ)
 
----
+**An anti combat log and combat tag plugin for Paper, Purpur and Folia.** Players who log out mid-fight die and drop their loot. Everyone else has to finish the fight: no `/home`, no portals, no horses, no hiding in spawn.
 
-## Requirements
+![A player logs out during combat, is struck by lightning and drops all of their items](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/combat-log.gif)
 
-- **Minecraft:** 1.21.1 – 26.3
-- **Server:** Paper, Purpur, or Folia
-- **Java:** 21+
+## Why this one?
 
-### Optional Dependencies
+- **Closes the escape routes.** Logging out, commands, portals, mounts, elytra, pearls, safe zones and claims can all be blocked in combat.
+- **Balances the fight too.** Limits and cooldowns for maces, tridents, spears, wind charges, crystals, harming arrows and any other item.
+- **No required dependencies.** Drop in the jar and it works. WorldGuard, GriefPrevention, Lands, HuskSync and PlaceholderAPI are optional.
+- **Every feature has its own switch.** Use it as a simple combat logger, or turn on the rest.
+- **Updates keep your config.** New options are added to your file and your values stay.
 
-| Plugin | Purpose |
-|--------|---------|
-| **PlaceholderAPI** | Placeholders for scoreboards, tab lists, holograms |
-| **WorldGuard** | Safezone barriers and region protection |
-| **GriefPrevention** | Claim-edge barriers and claim protection |
+## Features
 
----
+### Combat tagging
+Hitting or being hit starts a combat timer in the action bar, with an optional boss bar and nametag. End crystals, respawn anchors and TNT minecarts tag players as well. Staff kicks don't have to count as combat logging.
+
+![An end crystal explosion puts both players in combat](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/explosion-tagging.gif)
+
+![Combat nametag above a player](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/configurablenametag.png)
+
+### Combat zones
+Mark an arena, a warzone or any WorldGuard region. Players are in combat from the moment they step in until they leave, even if nobody has hit them.
+
+![A player walks into an arena and stays in combat until leaving it](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/combat-zone.gif)
+
+### No escaping through portals
+Choose which worlds players can't travel to in combat, using a blacklist or a whitelist.
+
+![A player in combat enters a nether portal and is not allowed through](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/portal-block.gif)
+
+### No riding away
+Horses, boats, minecarts, happy ghasts: block all mounts or only some. Players are thrown off when they get tagged.
+
+![A player is thrown off a horse after being hit and cannot get back on](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/mount-block.gif)
+
+### Kill shield (anti-cleaning)
+Just won a fight on two hearts? For a few seconds after a kill, players who weren't part of that fight can't hurt you. The shield ends early if you attack someone new.
+
+![An outsider attacks a player who just got a kill and deals no damage](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/kill-shield.gif)
+
+### Safe zone and claim barriers
+Players in combat see a glass wall at the edge of no-PvP regions and get pushed back. Works with **WorldGuard** regions, and with **GriefPrevention** and **Lands** claims.
+
+![Red glass barrier at the edge of a safe zone](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/safezonebarrier.png)
+
+### Item cooldowns
+Set cooldowns for ender pearls, tridents, wind charges, maces, spears and any other item. They show in the action bar and as the normal hotbar sweep, even after rejoining.
+
+![Spear lunge on a cooldown shown in the action bar and hotbar](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/spear-cooldown.gif)
+
+![Several cooldowns in one action bar](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/cooldowns.png)
+
+### Item blocking and limits
+- **Disabled items:** stop chosen items from being used in combat.
+- **Item limiter:** cap how many of an item a player can carry, such as 3 totems.
+- **Enchant limiter:** lower or remove illegal enchants, such as Sharpness 255, however the item was obtained.
+- **Regearing:** block ender chests, shulker boxes and bundles in combat.
+
+![An item blocked during combat](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/configurableblocking.png)
+![An illegal enchant being corrected](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/enchantsreverted.png)
+
+### Elytra, harming arrows and explosives
+- **Elytra:** no gliding or rocket boosting in combat. Repeat attempts unequip, temporarily break or drop the elytra.
+- **Harming arrows:** block them for bows, crossbows or dispensers, or remove their damage.
+- **Explosives:** control end crystals, respawn anchors, beds and TNT minecarts, including block and entity damage.
+
+![Elytra blocked in combat](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/elytra.png)
+![Harming arrows blocked](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/harmingarrows.png)
+![End crystal placement blocked](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/endcrystal.png)
+
+### New player protection and kill rewards
+Give new players a PvP-free start with a boss bar timer, and run any command when a player gets a kill, with cooldowns against farming.
+
+![New player protection boss bar](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/newplayerprotection.png)
 
 ## Installation
 
-1. Download the latest release
-2. Place the `.jar` in your server’s `plugins` folder
-3. Restart the server
-4. Edit `plugins/CelestCombat/config.yml`
-5. Reload with `/celestcombat reload` or `/ccx reload`
-
----
-
-# ⚔️ Combat System
-
-* **Combat tagging** – Players who hit or get hit stay in combat for a set duration (e.g. 20 seconds).
-* **Action bar timer** – Shows remaining combat time in blue text (e.g. *"Combat: 19s"*).
-* **Command blocking** – Blacklist or whitelist commands during combat (e.g. block `/tpa`, `/home`).
-* **Admin protection** – Staff kicks/bans don’t trigger combat-log penalties.
-* **Flight control** – Disable creative flight while tagged.
-* **Nametag & boss bar** – Optional opponent name and countdown.
-
-![Configurable Nametag](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/configurablenametag.png)
-![Combat Timer](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/combattimer.png)
-
----
-
-# 📋 Action Bar Cooldowns
-
-All timers appear in one line above the hotbar, separated by vertical bars.
-
-* **Combat** – Blue countdown until you can leave combat.
-* **Ender Pearl** – Red countdown before you can use pearls again.
-* **Trident** – Light blue countdown for trident throws.
-* **Wind Charge** – Light blue countdown for wind charges.
-* **Mace** – Red countdown after mace hits.
-
-Items on cooldown also show a **white wipe overlay** on the hotbar so you can see at a glance which items are ready.
-
-![Cooldowns](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/cooldowns.png)
-
----
-
-# 🚫 Configurable Item Blocking
-
-## Disabled Items (in combat)
-
-Add items to `disabled_items` in `config.yml`. While in combat, players **cannot use** these items at all.
-
-**Example:** `SUSPICIOUS_STEW`, `ELYTRA`, custom items.
-
-Players see a pink action bar message: *"You cannot use [item] while in combat!"*
-
-![Configurable Blocking](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/configurableblocking.png)
-
-## Cooldowned Items
-
-Add items with cooldowns in `cooldowned_items`. After use, the item is locked for a set time (e.g. 10 seconds for Chorus Fruit).
-
-* Action bar shows the countdown (e.g. *"Chorus Fruit: 9s"*).
-* Physical cooldown overlay on the item in the hotbar.
-* Applies in combat and/or out of combat (configurable).
-
-![Configurable Cooldowns](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/configurablecooldowns.png)
-![Item Cooldown](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/itemcooldown.png)
-
----
-
-# 🛡️ Elytra Combat Rules
-
-* **Block glide & fireworks** – No flying or firework boosting while in combat.
-* **Strike counter** – After repeated tries (e.g. 2 strikes), the plugin acts:
-  * **Unequip** – Elytra is moved to inventory.
-  * **TEMP_BREAK** – If inventory is full, the elytra is broken for 30 seconds and then restored.
-  * **DROP** – If inventory is full, the elytra is dropped at your feet.
-
-A crossed-out elytra icon shows when elytra use is blocked.
-
-![Elytra](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/elytra.png)
-
----
-
-# 🔮 Ender Pearl & Trident
-
-### Ender Pearl
-* Cooldown with action bar timer.
-* Optional block in combat.
-* Per-world cooldown control.
-
-### Trident
-* Cooldown with action bar timer.
-* Optional block in combat (throw & riptide).
-* Per-world bans (e.g. no tridents in Nether).
-
----
-
-# 💀 Harming Arrow Control
-
-Controls Arrows of Harming from bows and crossbows.
-
-* **Block shooting** – Set `bows_allow_harming` or `crossbows_allow_harming` to `false` to stop loading and firing harming arrows.
-* **Block damage** – Set `no_damage: true` to cancel all harming arrow damage to players (arrows still fire but deal 0 damage).
-* **Dispensers** – Optional block for dispensers.
-* **Potions** – Optional block for harming potions (drink, throw, dispense).
-
-Players see: *"Harming is disallowed on this server!"*
-
-![Harming Arrows](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/harmingarrows.png)
-
----
-
-# 💥 Explosive Controls
-
-Toggle prevention for:
-
-| Item            | Message                               |
-|-----------------|----------------------------------------|
-| End Crystal     | *"End crystals are disabled here."*   |
-| Respawn Anchor  | *"Respawn anchors are disabled here."*|
-| Bed (Nether/End)| *"Beds are disabled in this dimension."* |
-| TNT Minecart    | *"TNT minecart explosions are disabled."* |
-
-All messages appear in pink on the action bar. Use `prevent_placement` / `prevent_use` / `prevent_explosion` in `config.yml`.
-
-![End Crystal](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/endcrystal.png)  
-![Respawn Anchor](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/respawnanchor.png)  
-![Bed Blocking](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/bedblocking.png)  
-![TNT Minecart](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/minecartblocking.png)
-
----
-
-# ✨ Enchant Limiter
-
-Stops overpowered enchants (e.g. Sharpness 255).
-
-* **REVERT** – Clamp to max level (e.g. Sharpness V).
-* **DELETE** – Remove the item.
-* Per-world and bypass permission.
-* You can see that this max stick gets sharpness reverted.
-
-![Enchant Limiter](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/enchantsreverted.png)
-
----
-
-# 📦 Item Limiter
-
-Limit how many of each material a player can hold (e.g. max 64 diamonds, 3 netherite ingots, 1 totem).
-
-* Drop excess or remove.
-* Per-world control.
-* Action bar notice when denied.
-
----
-
-# 🔒 Regearing Block (Combat)
-
-While in combat:
-* **Ender chest** – Blocked.
-* **Shulker boxes** – Blocked.
-* **Bundles** – Blocked.
-
-Chat: *"You cannot access enderchests/shulkers/bundles while in combat!"*
-
----
-
-# 🛡️ WorldGuard Safe Zone
-
-Uses **WorldGuard** to stop players from escaping combat into no-PvP regions.
-
-* **Red barrier** – Visual barrier at region borders.
-* **Push-back** – Pushes players away from the barrier.
-* **Chorus fruit** – Blocks teleporting into safe zones.
-* Per-world settings.
-
-![Safe Zone Barrier](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/safezonebarrier.png)
-
----
-
-# 👶 New Player Protection
-
-Protects new players for a configurable time (e.g. 10 minutes).
-
-* **PvP protection** – Can’t be damaged by players.
-* **Boss bar** – Green bar with *"PvP Protection: 8m 44s"*.
-* **Removal** – Protection ends when they attack another player.
-* Per-world settings.
-
-![New Player Protection](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/newplayerprotection.png)
-
----
-
-# 🏆 Kill Rewards
-
-Run commands when a player gets a kill. Use in `kill_rewards.commands`:
-
-| Placeholder | Description |
-|-------------|-------------|
-| `%killer%` | Killer’s name |
-| `%victim%` | Victim’s name |
-| `%killer_uuid%` | Killer’s UUID |
-| `%victim_uuid%` | Victim’s UUID |
-| `%killer_health%` | Killer’s health when reward runs |
-| `%victim_health%` | Victim’s health (usually 0) |
-| `%killer_max_health%` | Killer’s max health |
-| `%victim_max_health%` | Victim’s max health |
-| `%world%` | Victim’s world name |
-| `%x%`, `%y%`, `%z%` | Victim’s block coordinates |
-
-* Global or per-victim cooldown. Example: `donutcratecore shards give %killer% 10`
-
----
-
-# 🔌 Integrations
-
-## PlaceholderAPI
+1. Put the jar in your server's `plugins` folder.
+2. Restart the server.
+3. Edit `plugins/CelestCombat-Xtra/config.yml`.
+4. Run `/ccx reload`, then `/ccx validate` to check for mistakes.
+
+**Requires** Paper, Purpur or Folia 1.21 to 26.4, and Java 21 or newer.
+
+| Optional plugin | What it adds |
+|---|---|
+| WorldGuard | Safe zone barriers and region-based combat zones |
+| GriefPrevention or Lands | Claim barriers in combat |
+| HuskSync | Stops combat log item dupes between synced servers |
+| PlaceholderAPI | Placeholders for scoreboards, tab and holograms |
+
+## Commands
+
+Main command: `/celestcombat-xtra`. Aliases: `/ccx`, `/combat`, `/celestcombat`.
+
+| Command | Description |
+|---|---|
+| `/ccx help` | Show the command list |
+| `/ccx reload` | Reload the config and messages |
+| `/ccx validate` | Check the config for problems |
+| `/ccx config` | Browse and edit the config in game |
+| `/ccx tag <player> [player2]` | Put players in combat |
+| `/ccx removeTag player <player>` | Take a player out of combat |
+| `/ccx removeTag world <world>` | Take everyone in a world out of combat |
+| `/ccx removeTag all` | Take everyone out of combat |
+| `/ccx killReward clear [player]` | Clear kill reward cooldowns |
+| `/ccx newbieProtection add/remove/check <player>` | Manage new player protection |
+
+<details>
+<summary><b>Permissions</b></summary>
+
+| Permission | Default | Description |
+|---|---|---|
+| `celestcombatxtra.command.use` | OP | Use the commands |
+| `celestcombatxtra.command.config` | OP | Browse and edit the config in game |
+| `celestcombatxtra.update.notify` | OP | Get update notifications |
+| `celestcombatxtra.bypass.tag` | false | Never get combat tagged |
+| `celestcombatxtra.bypass.poi` | OP | Ignore combat zones |
+| `celestcombatxtra.bypass.dimension_change` | OP | Change worlds in combat |
+| `celestcombatxtra.bypass.mounting` | OP | Ride mounts in combat |
+| `celestcombatxtra.bypass.enchant_limit` | OP | Ignore enchant limits |
+| `celestcombatxtra.bypass.item_limit` | OP | Ignore item limits |
+| `celestcombatxtra.bypass.spear_control` | OP | Ignore spear rules |
+
+Operators have most bypasses, so test without OP.
+
+</details>
+
+<details>
+<summary><b>PlaceholderAPI placeholders</b></summary>
 
 | Placeholder | Description |
 |-------------|-------------|
@@ -251,76 +153,34 @@ Run commands when a player gets a kill. Use in `kill_rewards.commands`:
 | `%celestcombat_trident_ready%` | `true` or `false` |
 | `%celestcombat_wind_ready%` | `true` or `false` |
 
+</details>
 
+<details>
+<summary><b>Kill reward placeholders</b></summary>
 
----
+Use these in `kill_rewards.commands`, for example `give %killer% diamond 1`.
 
-## Commands
+| Placeholder | Description |
+|-------------|-------------|
+| `%killer%` | Killer’s name |
+| `%victim%` | Victim’s name |
+| `%killer_uuid%` | Killer’s UUID |
+| `%victim_uuid%` | Victim’s UUID |
+| `%killer_health%` | Killer’s health when reward runs |
+| `%victim_health%` | Victim’s health (usually 0) |
+| `%killer_max_health%` | Killer’s max health |
+| `%victim_max_health%` | Victim’s max health |
+| `%world%` | Victim’s world name |
+| `%x%`, `%y%`, `%z%` | Victim’s block coordinates |
 
-| Command | Permission | Description |
-|---------|------------|-------------|
-| `/celestcombat` | `celestcombatxtra.command.use` | Main command (shows help) |
-| `/celestcombat help` | `celestcombatxtra.command.use` | Display help |
-| `/celestcombat reload` | `celestcombatxtra.command.use` | Reload config and messages |
-| `/celestcombat tag <player1> [player2]` | `celestcombatxtra.command.use` | Manually tag players in combat |
-| `/celestcombat removeTag <player\|world\|all>` | `celestcombatxtra.command.use` | Remove combat tags |
-| `/celestcombat killReward clear [player]` | `celestcombatxtra.command.use` | Clear kill reward cooldowns |
-| `/celestcombat newbieProtection add/remove/check <player>` | `celestcombatxtra.command.use` | Manage newbie protection |
-| `/celestcombat config` | `celestcombatxtra.command.config` | Browse and edit config in-game |
+</details>
 
-**Aliases:** `/ccx`, `/celestcombat`, `/combat`
+## Support
 
----
+Questions, bugs or ideas? [Join the Discord](https://discord.gg/qdmSv7usbJ).
 
-## Permissions
+The plugin sends anonymous usage statistics through [bStats](https://bstats.org/), which you can turn off in the bStats config.
 
-| Permission | Default | Description |
-|------------|---------|-------------|
-| `celestcombatxtra.command.use` | OP | Use all plugin commands |
-| `celestcombatxtra.command.config` | OP | Browse and edit config in-game |
-| `celestcombatxtra.update.notify` | OP | Receive update notifications |
-| `celestcombatxtra.bypass.tag` | false | Bypass combat tagging (no combat-log punishment) |
-| `celestcombatxtra.bypass.enchant_limit` | OP | Bypass enchant level limits |
-| `celestcombatxtra.bypass.item_limit` | OP | Bypass item limiter (per-material caps) |
-| `celestcombatxtra.bypass.spear_control` | OP | Bypass spear lunge cooldown and damage rules |
+## Credits and license
 
----
-
-## Configuration
-
-Main config: `plugins/CelestCombat/config.yml`
-
-Notable sections:
-
-- `combat` – Duration, command blocking, nametag, boss bar
-- `item_restrictions` – Disabled items, cooldowned items
-- `elytra` – Elytra abuse prevention
-- `item_limiter` – Per-material limits, per-world
-- `enchant_limiter` – Enchant caps, per-world
-- `enderpearl`, `trident`, `windcharge`, `mace`, `spear_control`
-- `kill_rewards` – Commands and cooldowns
-- `newbie_protection` – Duration, display, worlds
-- `safezone_protection` – WorldGuard barriers
-- `claim_protection` – GriefPrevention integration
-
-Use `/celestcombat config` to browse and edit in-game (with permission).
-
----
-
-## Discord
-
-[![Discord](https://img.shields.io/badge/Discord-Join%20Server-qdmSv7usbJ?logo=discord&logoColor=white)](https://discord.gg/qdmSv7usbJ)
-
-Join for support, updates, and feedback.
-
----
-
-## Statistics
-
-This plugin uses [bStats](https://bstats.org/) to collect anonymous usage statistics (server count, Minecraft version, etc.). This helps prioritize development. You can opt out in the bStats config.
-
----
-
-## License
-
-This project is licensed under the CC BY-NC-SA 4.0 License. See [LICENSE](LICENSE) for details.
+Based on [CelestCombat](https://modrinth.com/plugin/celestcombat). Licensed under CC BY-NC-SA 4.0, see [LICENSE](https://github.com/vanillaxtra/celestcombatxtra/blob/main/LICENSE).

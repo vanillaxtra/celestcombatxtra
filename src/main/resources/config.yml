@@ -178,16 +178,18 @@ explosive_controls:
 #              ENCHANT LEVEL LIMITS [OFF]
 #---------------------------------------------------
 enchant_limiter:
-  # Clamp or remove items over max enchant levels on equip/inventory events
+  # Clamp or remove items over max enchant levels as soon as they enter an inventory
   enabled: false
-  # Permission that skips limits
+  # Permission that skips limits (operators have it by default, so test without op)
   bypass_permission: celestcombatxtra.bypass.enchant_limit
   # REVERT = clamp level; DELETE = remove item; NONE = log only
   violation_action: REVERT
   # Per-world override: world_name: true/false (empty = all worlds use enabled)
-  worlds: {
-    # world_the_end: false
-  }
+  # Example:
+  # worlds:
+  #   world_the_end: false
+  worlds: {}
+  # Only enchantments listed here are limited. Use enchantment ids; 0 removes the enchantment
   limits:
     protection: 4
     sharpness: 5
@@ -199,9 +201,10 @@ item_limiter:
   # Cap how many of each material a player may carry
   enabled: false
   bypass_permission: celestcombatxtra.bypass.item_limit
-  worlds: {
-    # world_the_end: false
-  }
+  # Example:
+  # worlds:
+  #   world_the_end: false
+  worlds: {}
   # When true, operators bypass limits
   op_bypasses: false
   # Drop extra items at feet; false deletes excess

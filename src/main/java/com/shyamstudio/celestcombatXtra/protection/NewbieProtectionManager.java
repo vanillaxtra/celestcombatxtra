@@ -300,12 +300,7 @@ public class NewbieProtectionManager {
         boolean hadProtection = protectedPlayers.remove(playerUUID) != null;
 
         if (hadProtection) {
-            // Remove boss bar
-            BossBar bossBar = protectionBossBars.remove(playerUUID);
-            if (bossBar != null) {
-                bossBar.removeAll();
-            }
-
+            hideBossBar(playerUUID);
             plugin.debug("Removed newbie protection from " + player.getName());
         }
     }
@@ -386,6 +381,13 @@ public class NewbieProtectionManager {
         protectionBossBars.put(playerUUID, bossBar);
     }
 
+    private void hideBossBar(UUID playerUUID) {
+        BossBar bossBar = protectionBossBars.remove(playerUUID);
+        if (bossBar != null) {
+            bossBar.removeAll();
+        }
+    }
+
     /**
      * Updates boss bar for a protected player
      */
@@ -395,7 +397,11 @@ public class NewbieProtectionManager {
         UUID playerUUID = player.getUniqueId();
         BossBar bossBar = protectionBossBars.get(playerUUID);
 
-        if (bossBar == null) return;
+        // Missing after a reload, a rejoin or a visit to a world without protection
+        if (bossBar == null) {
+            createBossBar(player);
+            return;
+        }
 
         long remainingTime = getRemainingTime(player);
         if (remainingTime <= 0) {
@@ -463,7 +469,8 @@ public class NewbieProtectionManager {
                 }
 
                 if (!hasProtection(player)) {
-                    continue; // Protection expired, will be cleaned up
+                    hideBossBar(playerUUID); // Expired, or protection is off here
+                    continue;
                 }
 
                 // Update boss bar
@@ -499,12 +506,7 @@ public class NewbieProtectionManager {
                     iterator.remove();
 
                     // Remove boss bar on main thread
-                    Scheduler.runTask(() -> {
-                        BossBar bossBar = protectionBossBars.remove(playerUUID);
-                        if (bossBar != null) {
-                            bossBar.removeAll();
-                        }
-                    });
+                    Scheduler.runTask(() -> hideBossBar(playerUUID));
 
                     removedCount++;
                 }
@@ -542,6 +544,8 @@ public class NewbieProtectionManager {
      */
     public void reloadConfig() {
         loadConfig();
+        // The update task recreates the bars that should still show, with the new settings
+        protectionBossBars.keySet().forEach(this::hideBossBar);
         plugin.debug("NewbieProtectionManager configuration reloaded");
     }
 
@@ -567,11 +571,7 @@ public class NewbieProtectionManager {
     public void handlePlayerQuit(Player player) {
         if (player == null) return;
 
-        UUID playerUUID = player.getUniqueId();
-        BossBar bossBar = protectionBossBars.remove(playerUUID);
-        if (bossBar != null) {
-            bossBar.removeAll();
-        }
+        hideBossBar(player.getUniqueId());
     }
 
     /**

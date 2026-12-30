@@ -17,6 +17,10 @@ public class ConfigUpdater {
     private final CelestCombatPro plugin;
     private static final String CONFIG_VERSION_KEY = "config_version";
 
+    /** Sections whose keys the server picks, so the template can't list them all. */
+    private static final Set<String> SERVER_KEYED_SECTIONS = Set.of(
+            "enchant_limiter.limits", "item_limiter.limits", "pois.definitions");
+
     public ConfigUpdater(CelestCombatPro plugin) {
         this.plugin = plugin;
         this.currentVersion = plugin.getDescription().getVersion();
@@ -71,7 +75,8 @@ public class ConfigUpdater {
 
             logRemovedPaths(userValues, newConfig);
 
-            List<String> merged = ConfigTextMerger.merge(withVersionHeader(templateLines), userValues);
+            List<String> merged = ConfigTextMerger.merge(
+                    withVersionHeader(templateLines), userValues, ConfigUpdater::isServerKeyed);
             writeLines(configFile, merged);
             //noinspection ResultOfMethodCallIgnored
             tempFile.delete();
@@ -149,9 +154,20 @@ public class ConfigUpdater {
         return false;
     }
 
+    private static boolean isServerKeyed(String path) {
+        return SERVER_KEYED_SECTIONS.contains(path) || path.endsWith(".worlds");
+    }
+
+    private static boolean isInServerKeyedSection(String path) {
+        for (int dot = path.indexOf('.'); dot >= 0; dot = path.indexOf('.', dot + 1)) {
+            if (isServerKeyed(path.substring(0, dot))) return true;
+        }
+        return false;
+    }
+
     private void logRemovedPaths(Map<String, Object> userValues, FileConfiguration newConfig) {
         for (String path : userValues.keySet()) {
-            if (path.equals(CONFIG_VERSION_KEY)) continue;
+            if (path.equals(CONFIG_VERSION_KEY) || isInServerKeyedSection(path)) continue;
             if (!newConfig.contains(path)) {
                 plugin.getLogger().warning("Config path '" + path + "' from old config no longer exists in new config");
             }
@@ -159,7 +175,7 @@ public class ConfigUpdater {
     }
 
     private Map<String, Object> flattenConfig(ConfigurationSection config) {
-        Map<String, Object> result = new HashMap<>();
+        Map<String, Object> result = new LinkedHashMap<>(); // keeps the user's order
         for (String key : config.getKeys(true)) {
             if (!config.isConfigurationSection(key)) {
                 result.put(key, config.get(key));

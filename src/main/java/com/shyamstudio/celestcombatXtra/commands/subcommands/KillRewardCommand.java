@@ -31,7 +31,7 @@ public class KillRewardCommand extends BaseCommand {
             return true;
         }
 
-        String subCommand = args[0];
+        String subCommand = args[0].toLowerCase();
         String[] subArgs = Arrays.copyOfRange(args, 1, args.length);
 
         switch (subCommand) {
@@ -39,7 +39,7 @@ public class KillRewardCommand extends BaseCommand {
                 return executeCheck(sender, subArgs);
             case "clear":
                 return executeClear(sender, subArgs);
-            case "clearAll":
+            case "clearall":
                 return executeClearAll(sender, subArgs);
             default:
                 sendUsage(sender);
@@ -215,7 +215,7 @@ public class KillRewardCommand extends BaseCommand {
                                 .collect(Collectors.toList());
                     }
                     break;
-                case "clearAll":
+                case "clearall":
                     // No tab completion needed for clearAll
                     break;
             }

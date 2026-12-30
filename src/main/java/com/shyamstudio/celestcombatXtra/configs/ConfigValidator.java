@@ -6,6 +6,7 @@ import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
+import com.shyamstudio.celestcombatXtra.listeners.EnchantLimiterListener;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -59,9 +60,28 @@ public final class ConfigValidator {
       }
     }
 
+    checkEnchantLimits(config, issues);
     checkPois(config, issues);
 
     return issues;
+  }
+
+  private static void checkEnchantLimits(FileConfiguration config, List<String> issues) {
+    if (!config.getBoolean("enchant_limiter.enabled", false)) {
+      return;
+    }
+    ConfigurationSection limits = config.getConfigurationSection("enchant_limiter.limits");
+    if (limits == null || limits.getKeys(false).isEmpty()) {
+      issues.add("enchant_limiter.enabled is true but enchant_limiter.limits is empty");
+      return;
+    }
+    for (String key : limits.getKeys(false)) {
+      if (EnchantLimiterListener.parseEnchantment(key) == null) {
+        issues.add("enchant_limiter.limits has unknown enchantment '" + key + "' (use ids like sharpness)");
+      } else if (!limits.isInt(key)) {
+        issues.add("enchant_limiter.limits." + key + " must be a whole number");
+      }
+    }
   }
 
   private static void checkPois(FileConfiguration config, List<String> issues) {

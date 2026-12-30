@@ -8,13 +8,13 @@ import org.bukkit.command.PluginCommand;
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
 import com.shyamstudio.celestcombatXtra.commands.subcommands.*;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.TreeMap;
 
 public class CommandManager implements CommandExecutor {
     private final CelestCombatPro plugin;
     @Getter
-    private final Map<String, BaseCommand> commands = new HashMap<>();
+    private final Map<String, BaseCommand> commands = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private final TabCompleter tabCompleter;
 
     public CommandManager(CelestCombatPro plugin) {

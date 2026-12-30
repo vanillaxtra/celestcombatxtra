@@ -39,6 +39,11 @@ command_blocked_in_combat:
   message: "&cBạn không thể sử dụng lệnh /%command% khi đang trong combat! &#F39C12Chờ &#FFFFFF%time%s &#F39C12cho đến khi kết thúc."
   sound: block.anvil.land
 
+# Used instead of command_blocked_in_combat inside a POI (placeholders: %command% %poi_name%)
+command_blocked_in_zone:
+  message: "&cBạn không thể sử dụng lệnh /%command% khi đang trong combat! &#F39C12Hãy rời khỏi &#FFFFFF%poi_name% &#F39C12trước."
+  sound: block.anvil.land
+
 dimension_blocked_in_combat:
   message: "&cBạn không thể đến &#FFFFFF%world% &ckhi đang trong combat!"
   action_bar: "&#E94E77Không thể vào %world% khi combat!"

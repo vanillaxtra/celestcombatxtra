@@ -60,6 +60,7 @@ public class CelestCombatPro extends JavaPlugin {
   private EnderchestLister enderchestLister;
   private EnderPearlListener enderPearlListener;
   private TridentListener tridentListener;
+  private EnchantLimiterListener enchantLimiterListener;
   private DeathAnimationManager deathAnimationManager;
   private NewbieProtectionManager newbieProtectionManager;
   private com.shyamstudio.celestcombatXtra.protection.AntiCleanManager antiCleanManager;
@@ -114,7 +115,8 @@ public class CelestCombatPro extends JavaPlugin {
     getServer().getPluginManager().registerEvents(new ItemRestrictionListener(this, combatManager), this);
     getServer().getPluginManager().registerEvents(new ElytraCombatAbuseListener(this, combatManager), this);
     getServer().getPluginManager().registerEvents(new ExplosiveControlsListener(this), this);
-    getServer().getPluginManager().registerEvents(new EnchantLimiterListener(this), this);
+    enchantLimiterListener = new EnchantLimiterListener(this);
+    getServer().getPluginManager().registerEvents(enchantLimiterListener, this);
     getServer().getPluginManager().registerEvents(new CombatDimensionListener(this, combatManager), this);
     getServer().getPluginManager().registerEvents(
         new com.shyamstudio.celestcombatXtra.listeners.CombatMountListener(this, combatManager), this);

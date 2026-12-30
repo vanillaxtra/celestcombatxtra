@@ -7,14 +7,15 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.EntityPickupItemEvent;
-import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
+
+import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
 import com.shyamstudio.celestcombatXtra.Scheduler;
@@ -67,18 +68,33 @@ public final class EnchantLimiterListener implements Listener {
     Scheduler.runEntityTaskLater(player, () -> scanPlayer(player), 1L);
   }
 
-  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-  public void onClick(InventoryClickEvent event) {
-    if (!(event.getWhoClicked() instanceof Player player)) return;
+  /**
+   * Fires for every inventory change whatever caused it (commands, kits, enchanting, pickup, sync plugins).
+   * Hot event: only the new item is checked here, the full scan runs only on a violation.
+   */
+  @EventHandler(priority = EventPriority.MONITOR)
+  public void onSlotChange(PlayerInventorySlotChangeEvent event) {
+    ItemStack item = event.getNewItemStack();
+    if (item.getType().isAir() || !item.hasItemMeta()) return;
+    Player player = event.getPlayer();
+    if (!enabledInWorld(player.getWorld().getName())) return;
+    if (!exceedsAnyLimit(item, loadLimits())) return;
+    Scheduler.runEntityTaskLater(player, () -> scanPlayer(player), 1L);
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR)
+  public void onWorldChange(PlayerChangedWorldEvent event) {
+    Player player = event.getPlayer();
     if (!enabledInWorld(player.getWorld().getName())) return;
     Scheduler.runEntityTaskLater(player, () -> scanPlayer(player), 1L);
   }
 
-  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-  public void onPickup(EntityPickupItemEvent event) {
-    if (!(event.getEntity() instanceof Player player)) return;
-    if (!enabledInWorld(player.getWorld().getName())) return;
-    Scheduler.runEntityTaskLater(player, () -> scanPlayer(player), 1L);
+  /** Call after the config is reloaded so new limits apply to items players already hold. */
+  public void rescanOnlinePlayers() {
+    if (!enabled()) return;
+    for (Player player : plugin.getServer().getOnlinePlayers()) {
+      Scheduler.runEntityTask(player, () -> scanPlayer(player));
+    }
   }
 
   public void scanPlayer(Player player) {
@@ -220,12 +236,18 @@ public final class EnchantLimiterListener implements Listener {
     return false;
   }
 
+  /** Accepts {@code sharpness}, {@code minecraft:sharpness} or a datapack key; null when unknown. */
+  public static Enchantment parseEnchantment(String key) {
+    NamespacedKey id = NamespacedKey.fromString(key.trim().toLowerCase(Locale.ROOT));
+    return id == null ? null : Registry.ENCHANTMENT.get(id);
+  }
+
   private Map<Enchantment, Integer> loadLimits() {
     Map<Enchantment, Integer> map = new HashMap<>();
     var sec = plugin.getConfig().getConfigurationSection("enchant_limiter.limits");
     if (sec == null) return map;
     for (String key : sec.getKeys(false)) {
-      Enchantment enc = Registry.ENCHANTMENT.get(NamespacedKey.minecraft(key.toLowerCase(Locale.ROOT)));
+      Enchantment enc = parseEnchantment(key);
       if (enc == null) {
         continue;
       }

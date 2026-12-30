@@ -6,7 +6,7 @@ authors: [ RaviRai, Nighter ]
 description: A simple combat logging plugins
 folia-supported: true
 
-soft-depend:
+softdepend:
   - WorldGuard
   - PlaceholderAPI
   - Multiverse-Core

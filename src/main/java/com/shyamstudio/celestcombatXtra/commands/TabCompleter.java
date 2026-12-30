@@ -28,15 +28,6 @@ public class TabCompleter implements org.bukkit.command.TabCompleter {
             String subCommand = args[0];
             BaseCommand baseCommand = commandManager.getCommands().get(subCommand);
 
-            // If not found with original case, try to find case-insensitive match
-            if (baseCommand == null) {
-                baseCommand = commandManager.getCommands().entrySet().stream()
-                        .filter(entry -> entry.getKey().equalsIgnoreCase(subCommand))
-                        .map(entry -> entry.getValue())
-                        .findFirst()
-                        .orElse(null);
-            }
-
             if (baseCommand != null && baseCommand.hasPermission(sender)) {
                 String[] subArgs = new String[args.length - 1];
                 System.arraycopy(args, 1, subArgs, 0, args.length - 1);

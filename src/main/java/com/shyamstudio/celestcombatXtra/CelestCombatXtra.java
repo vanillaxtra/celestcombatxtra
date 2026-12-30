@@ -109,6 +109,9 @@ public class CelestCombatXtra extends CelestCombatPro {
     if (itemLimiterListener != null) {
       itemLimiterListener.reloadLimits();
     }
+    if (getEnchantLimiterListener() != null) {
+      getEnchantLimiterListener().rescanOnlinePlayers();
+    }
     return skipped;
   }
 

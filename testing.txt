@@ -120,7 +120,8 @@ ENCHANT LIMITER (EnchantLimiterListener — enchant_limiter.*)
 [x] violation_action NONE / IGNORE → no change (for auditing).
 [x] Enchanted books (stored enchants) are handled.
 [x] celestcombatxtra.bypass.enchant_limit skips scanning.
-[x] Join, inventory click, close, pickup trigger re-scan (delayed task).
+[x] Any inventory slot change (give, kits, enchanting, pickup), join, close, world change and
+    config reload trigger a re-scan. Bot test: tools/playtest/enchant-limiter.js
 
 --------------------------------------------------------------------------------
 HARMING ARROW (HarmingArrowListener)

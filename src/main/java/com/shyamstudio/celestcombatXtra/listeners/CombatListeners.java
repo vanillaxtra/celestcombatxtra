@@ -591,10 +591,13 @@ public class CombatListeners implements Listener {
             placeholders.put("player", player.getName());
             placeholders.put("command", command);
             placeholders.put("time", String.valueOf(CelestCombatAPI.getCombatAPI().getRemainingCombatTime(player)));
+            // A zone keeps the player in combat with no timer, so there is no time to wait out
             if (poi != null) {
                 placeholders.put("poi_name", poi.displayName());
+                messageService.sendMessage(player, "command_blocked_in_zone", placeholders);
+            } else {
+                messageService.sendMessage(player, "command_blocked_in_combat", placeholders);
             }
-            messageService.sendMessage(player, "command_blocked_in_combat", placeholders);
         }
     }
 

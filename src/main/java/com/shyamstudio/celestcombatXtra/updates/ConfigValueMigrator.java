@@ -5,6 +5,7 @@ import com.shyamstudio.celestcombatXtra.configs.DedicatedModuleMaterials;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,7 +29,7 @@ public final class ConfigValueMigrator {
   private ConfigValueMigrator() {}
 
   public static Map<String, Object> migrate(Map<String, Object> userValues) {
-    Map<String, Object> out = new HashMap<>(userValues);
+    Map<String, Object> out = new LinkedHashMap<>(userValues);
     for (String dropped : DROPPED_KEYS) {
       out.remove(dropped);
     }

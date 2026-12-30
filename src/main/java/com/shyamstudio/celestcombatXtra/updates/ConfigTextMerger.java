@@ -4,8 +4,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -20,6 +22,15 @@ final class ConfigTextMerger {
     }
 
     static List<String> merge(List<String> templateLines, Map<String, Object> userValues) {
+        return merge(templateLines, userValues, path -> false);
+    }
+
+    /**
+     * @param serverKeyed sections whose keys the server picks (limits, worlds...). The user's entries replace
+     *                    the template's as a whole, otherwise entries missing from the template would be lost.
+     */
+    static List<String> merge(List<String> templateLines, Map<String, Object> userValues,
+            Predicate<String> serverKeyed) {
         List<String> out = new ArrayList<>(templateLines.size());
         Deque<Frame> stack = new ArrayDeque<>();
         int i = 0;
@@ -50,6 +61,20 @@ final class ConfigTextMerger {
             String path = stack.isEmpty() ? key : stack.peek().path + "." + key;
             stack.push(new Frame(indent, path));
 
+            if (serverKeyed.test(path)) {
+                Map<String, Object> entries = childrenOf(userValues, path);
+                if (!entries.isEmpty()) {
+                    out.add(m.group(1) + key + ":");
+                    int end = skipValueBlock(templateLines, i, indent);
+                    for (String skipped : templateLines.subList(i + 1, end)) {
+                        if (skipped.trim().startsWith("#")) out.add(skipped);
+                    }
+                    emitTree(out, " ".repeat(indent + 2), entries);
+                    i = end;
+                    continue;
+                }
+            }
+
             if (!userValues.containsKey(path)) {
                 out.add(line);
                 i++;
@@ -78,22 +103,81 @@ final class ConfigTextMerger {
                 continue;
             }
 
-            String scalarText = formatScalar(userValue);
-            if (scalarText.contains("\n")) {
-                out.add(m.group(1) + key + ": |");
-                String bodyIndent = " ".repeat(indent + 2);
-                for (String bodyLine : scalarText.split("\n", -1)) {
-                    out.add(bodyIndent + bodyLine);
-                }
+            if (userValue instanceof String text && text.contains("\n")) {
+                emitBlock(out, m.group(1), key, repairQuotedBlock(text));
                 i = skipValueBlock(templateLines, i, indent);
                 continue;
             }
+
+            String scalarText = formatScalar(userValue);
 
             String inlineComment = extractInlineComment(rest);
             out.add(m.group(1) + key + ": " + scalarText + inlineComment);
             i++;
         }
         return out;
+    }
+
+    /** Block text is literal in YAML, so it must not be quoted or escaped. */
+    private static void emitBlock(List<String> out, String keyIndent, String key, String text) {
+        String indentHint = text.startsWith(" ") ? "2" : "";
+        String chomp = text.endsWith("\n") ? "" : "-";
+        out.add(keyIndent + key + ": |" + indentHint + chomp);
+        for (String line : text.stripTrailing().split("\n", -1)) {
+            out.add(line.isEmpty() ? "" : keyIndent + "  " + line);
+        }
+    }
+
+    /** Up to 1.4.3 every update wrapped block text in another pair of literal quotes; this removes them. */
+    private static String repairQuotedBlock(String text) {
+        String s = text;
+        while (s.startsWith("\"") && s.stripTrailing().endsWith("\n\"")) {
+            s = s.stripTrailing();
+            s = s.substring(1, s.length() - 1).replaceAll("\\\\([\"\\\\])", "$1");
+        }
+        return s;
+    }
+
+    /** Rebuilds the nested entries below {@code path} from the flattened values. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> childrenOf(Map<String, Object> userValues, String path) {
+        Map<String, Object> root = new LinkedHashMap<>();
+        if (userValues.get(path) instanceof Map<?, ?> direct) {
+            direct.forEach((k, v) -> root.put(String.valueOf(k), v));
+        }
+        String prefix = path + ".";
+        for (Map.Entry<String, Object> e : userValues.entrySet()) {
+            if (!e.getKey().startsWith(prefix)) continue;
+            String[] parts = e.getKey().substring(prefix.length()).split("\\.");
+            Map<String, Object> node = root;
+            for (int p = 0; p < parts.length - 1; p++) {
+                node = (Map<String, Object>) node.computeIfAbsent(parts[p], k -> new LinkedHashMap<String, Object>());
+            }
+            node.put(parts[parts.length - 1], e.getValue());
+        }
+        return root;
+    }
+
+    private static void emitTree(List<String> out, String indent, Map<?, ?> entries) {
+        for (Map.Entry<?, ?> e : entries.entrySet()) {
+            String key = indent + formatScalar(String.valueOf(e.getKey())) + ":";
+            Object value = e.getValue();
+            if (value instanceof Map<?, ?> map && !map.isEmpty()) {
+                out.add(key);
+                emitTree(out, indent + "  ", map);
+            } else if (value instanceof Collection<?> list && !list.isEmpty()) {
+                out.add(key);
+                for (Object item : list) {
+                    emitListItem(out, indent + "  ", item);
+                }
+            } else if (value instanceof Map<?, ?>) {
+                out.add(key + " {}");
+            } else if (value instanceof Collection<?>) {
+                out.add(key + " []");
+            } else {
+                out.add(key + " " + formatScalar(value));
+            }
+        }
     }
 
     private static void emitListItem(List<String> out, String itemIndent, Object item) {
@@ -179,7 +263,7 @@ final class ConfigTextMerger {
         String s = String.valueOf(value);
         if (s.isEmpty()) return "\"\"";
         if (needsQuotes(s)) {
-            return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+            return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"";
         }
         return s;
     }
@@ -243,6 +327,47 @@ final class ConfigTextMerger {
         assert joined.contains("- home") && joined.contains("- spawn") : "list replaced";
         assert !joined.contains("logout") : "old list items removed";
         assert joined.contains("enabled: true") : "nested scalar patched";
+
+        List<String> limitsTemplate = List.of(
+                "limiter:",
+                "  worlds: {}",
+                "  limits:",
+                "    # ids",
+                "    protection: 4",
+                "    sharpness: 5",
+                "",
+                "# next",
+                "next:",
+                "  a: 1");
+        Map<String, Object> limits = new LinkedHashMap<>();
+        limits.put("limiter.worlds.world_nether", false);
+        limits.put("limiter.limits.sharpness", 3);
+        limits.put("limiter.limits.minecraft:unbreaking", 2);
+        limits.put("next.a", 7);
+        List<String> mergedLimits = merge(limitsTemplate, limits,
+                p -> p.endsWith(".limits") || p.endsWith(".worlds"));
+        assert mergedLimits.equals(List.of(
+                "limiter:",
+                "  worlds:",
+                "    world_nether: false",
+                "  limits:",
+                "    # ids",
+                "    sharpness: 3",
+                "    \"minecraft:unbreaking\": 2",
+                "",
+                "# next",
+                "next:",
+                "  a: 7")) : "server-keyed entries survive: " + mergedLimits;
+
+        List<String> blockTemplate = List.of("help:", "  message: |", "    &cDefault:", "", "next: 1");
+        String text = "&cUsage: \"x\"\n\n  /ccx\n";
+        String once = "\"&cUsage: \\\"x\\\"\n\n  /ccx\n\"\n";
+        String twice = "\"\\\"&cUsage: \\\\\\\"x\\\\\\\"\n\n  /ccx\n\\\"\n\"\n";
+        List<String> wanted = List.of("help:", "  message: |", "    &cUsage: \"x\"", "", "      /ccx", "", "next: 1");
+        for (String stored : List.of(text, once, twice)) {
+            List<String> block = merge(blockTemplate, Map.of("help.message", stored));
+            assert block.equals(wanted) : "block text stays literal: " + block;
+        }
         System.out.println("ConfigTextMerger self-check ok");
     }
 }
