@@ -184,6 +184,8 @@ Use these in `kill_rewards.commands`, for example `give %killer% diamond 1`.
 
 Questions, bugs or ideas? [Join the Discord](https://discord.gg/qdmSv7usbJ).
 
+[![bStats: servers using CelestCombatXtra](https://bstats.org/signatures/bukkit/celestcombatxtra.svg)](https://bstats.org/plugin/bukkit/celestcombatxtra/30372)
+
 The plugin sends anonymous usage statistics through [bStats](https://bstats.org/), which you can turn off in the bStats config.
 
 ## Credits and license
