@@ -98,7 +98,7 @@ public final class WindChargeListener implements Listener {
       int remaining = cooldownManager.getRemainingWindChargeCooldown(player);
       int remainingTicks = cooldownManager.getRemainingWindChargeCooldownTicks(player);
       if (remainingTicks > 0) {
-        player.setCooldown(Material.WIND_CHARGE, remainingTicks);
+        UseCooldowns.showRemaining(player, Material.WIND_CHARGE, remainingTicks);
       }
       if (!shouldSkipCooldownActionBar(player)) {
         sendWindChargeCooldownActionBar(player, remaining);
@@ -129,7 +129,7 @@ public final class WindChargeListener implements Listener {
       int remaining = cooldownManager.getRemainingWindChargeCooldown(player);
       int remainingTicks = cooldownManager.getRemainingWindChargeCooldownTicks(player);
       if (remainingTicks > 0) {
-        player.setCooldown(Material.WIND_CHARGE, remainingTicks);
+        UseCooldowns.showRemaining(player, Material.WIND_CHARGE, remainingTicks);
       }
       if (!shouldSkipCooldownActionBar(player)) {
         sendWindChargeCooldownActionBar(player, remaining);

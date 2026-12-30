@@ -1,5 +1,6 @@
 package com.shyamstudio.celestcombatXtra.listeners;
 
+import com.shyamstudio.celestcombatXtra.cooldown.UseCooldowns;
 import lombok.RequiredArgsConstructor;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -251,10 +252,7 @@ public class TridentListener implements Listener {
     /** Syncs the physical item cooldown overlay when blocking use (e.g. after relog). */
     private void syncTridentClientCooldown(Player player) {
         if (player == null) return;
-        int remaining = combatManager.getRemainingTridentCooldown(player);
-        if (remaining > 0) {
-            player.setCooldown(Material.TRIDENT, Math.max(1, remaining * 20));
-        }
+        UseCooldowns.showRemaining(player, Material.TRIDENT, combatManager.getRemainingTridentCooldownTicks(player));
     }
 
     private void rollbackRiptide(Player player) {

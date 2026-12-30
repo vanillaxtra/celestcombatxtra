@@ -10,6 +10,7 @@ import com.shyamstudio.celestcombatXtra.language.ColorUtil;
 import com.shyamstudio.celestcombatXtra.listeners.ItemRestrictionListener;
 
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -227,7 +228,7 @@ public final class ItemCooldownManager {
       if (p == null || !p.isOnline()) return;
       int t = getRemainingWindChargeCooldownTicks(p);
       if (t > 0) {
-        p.setCooldown(Material.WIND_CHARGE, t);
+        UseCooldowns.showRemaining(p, Material.WIND_CHARGE, t);
       }
     };
     Scheduler.runEntityTaskLater(player, apply, 1L);
@@ -426,7 +427,7 @@ public final class ItemCooldownManager {
       if (p == null || !p.isOnline()) return;
       int t = getRemainingGeneralItemCooldownTicks(p, key);
       if (t > 0) {
-        p.setCooldown(mat, t);
+        UseCooldowns.showRemaining(p, mat, t);
       }
     };
     Scheduler.runEntityTaskLater(player, apply, 1L);
@@ -445,13 +446,13 @@ public final class ItemCooldownManager {
     }
     Map<CooldownKey, Long> map = generalItemCooldownEnds.get(player.getUniqueId());
     if (map == null) return;
+    // Always sent: after a world change the server still has the cooldown but the client forgot it.
+    Map<Material, Integer> longest = new EnumMap<>(Material.class);
     for (CooldownKey key : map.keySet()) {
-      if (key.material() == null) continue;
       int ticks = getRemainingGeneralItemCooldownTicks(player, key);
-      if (ticks > 0 && ticks > player.getCooldown(key.material())) {
-        player.setCooldown(key.material(), ticks);
-      }
+      if (key.material() != null && ticks > 0) longest.merge(key.material(), ticks, Math::max);
     }
+    longest.forEach(player::setCooldown);
   }
 
   public void shutdown() {

@@ -198,34 +198,29 @@ enchant_limiter:
 #                 ITEM LIMITER [OFF]
 #---------------------------------------------------
 item_limiter:
-  # Cap how many of each material a player may carry
+  # Easiest setup: /ccx itemLimit opens a menu, or hold an item and run /ccx itemLimit set 3
   enabled: false
-  bypass_permission: celestcombatxtra.bypass.item_limit
+  # Most of each item a player can carry, counting armor, offhand and bundles (0 = not allowed)
+  limits:
+    totem_of_undying: 3
+    golden_apple: 64
+    # Several items can share one limit, and * matches many (like "*_helmet"):
+    # potions:
+    #   amount: 5
+    #   items: [potion, splash_potion, lingering_potion]
+  # Extra items: DROP (at the player's feet) or DELETE
+  excess: DROP
+  # Tell players when extra items are dropped or deleted
+  send_excess_messages: true
+  # Shortest time between messages about the same limit
+  message_cooldown: 5s
   # Example:
   # worlds:
   #   world_the_end: false
   worlds: {}
   # When true, operators bypass limits
   op_bypasses: false
-  # Drop extra items at feet; false deletes excess
-  drop_excess: true
-  # Delay after join before first inventory scan
-  grace_period: 150ms
-  # Ignore limiter briefly after F-key hand swap (I would reccomend leaving this on at least 1s)
-  swap_grace: 1s
-  # How often the periodic inventory scan runs (shorter intervals = worse performance)
-  scan_interval: 0.5s
-  # Max players processed per scan tick (spread load across multiple ticks as to not spike MSPT)
-  players_per_tick: 8
-  # Notify every Nth excess removal per material (0 = never)
-  message_interval: 100
-  # Minimum time between deny messages per player per material
-  deny_message_cooldown: 5s
-  # Send chat when excess items are removed
-  send_excess_messages: true
-  limits:
-    TOTEM_OF_UNDYING: 3
-    GOLDEN_APPLE: 64
+  bypass_permission: celestcombatxtra.bypass.item_limit
 
 #---------------------------------------------------
 #                 SPEAR (1.21+) [OFF]

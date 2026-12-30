@@ -134,6 +134,48 @@ item_limiter_denied:
 item_limiter_excess_removed:
   message: "&eExcess %material% was removed (limit: %limit%)."
 
+item_limiter_excess_dropped:
+  message: "&eYou can only carry %limit% %material%. The extra was dropped."
+
+item_limit_set:
+  message: "&#4CAF50Players can now carry up to &#FFFFFF%amount% %item%&#4CAF50."
+
+item_limit_banned:
+  message: "&#4CAF50Players can no longer carry &#FFFFFF%item%&#4CAF50."
+
+item_limit_removed:
+  message: "&#4CAF50Removed the limit on &#FFFFFF%item%&#4CAF50."
+
+item_limit_none:
+  message: "&cThere is no limit on %item%."
+
+item_limit_unknown:
+  message: "&cUnknown item: %item%"
+
+item_limit_enabled:
+  message: "&#4CAF50Item limiter turned on."
+
+item_limit_disabled:
+  message: "&eItem limiter turned off."
+
+item_limit_off_hint:
+  message: "&eThe item limiter is off. Turn it on with &#FFFFFF/ccx itemLimit on&e."
+
+item_limit_list_entry:
+  message: "&#FFFFFF%item%&7: &#4CAF50%amount%"
+
+item_limit_list_empty:
+  message: "&eNo item limits yet. Hold an item and run &#FFFFFF/ccx itemLimit set 3&e."
+
+item_limit_usage:
+  message: |
+    &cUsage:
+    &c  /ccx itemLimit &7- open the menu
+    &c  /ccx itemLimit set <amount> [item] &7- uses the item you hold
+    &c  /ccx itemLimit remove [item]
+    &c  /ccx itemLimit list
+    &c  /ccx itemLimit on/off
+
 spear_lunge_cooldown:
   action_bar: "&#E94E77Lunge: &#FFFFFF%time%s"
 
@@ -295,6 +337,7 @@ help_message:
     &8» &#4A90E2/cc newbieProtection give <player> &#F5F5DC- Grant newbie protection to a player
     &8» &#4A90E2/cc newbieProtection remove <player> &#F5F5DC- Remove newbie protection from a player
     &8» &#4A90E2/cc newbieProtection check <player> &#F5F5DC- Check newbie protection status
+    &8» &#4A90E2/cc itemLimit &#F5F5DC- Set how many of an item players can carry
     &8&m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 # Reload command messages

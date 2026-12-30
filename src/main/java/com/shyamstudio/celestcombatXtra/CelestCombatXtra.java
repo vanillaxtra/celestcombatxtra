@@ -3,6 +3,7 @@ package com.shyamstudio.celestcombatXtra;
 import com.shyamstudio.celestcombatXtra.cooldown.ItemCooldownManager;
 import com.shyamstudio.celestcombatXtra.listeners.GeneralItemCooldownListener;
 import com.shyamstudio.celestcombatXtra.listeners.HarmingArrowListener;
+import com.shyamstudio.celestcombatXtra.features.itemlimit.ItemLimitMenu;
 import com.shyamstudio.celestcombatXtra.listeners.ItemLimiterListener;
 import com.shyamstudio.celestcombatXtra.listeners.SpearControlListener;
 import com.shyamstudio.celestcombatXtra.listeners.WindChargeListener;
@@ -21,6 +22,7 @@ public class CelestCombatXtra extends CelestCombatPro {
   private WindChargeListener windChargeListener;
   private GeneralItemCooldownListener generalItemCooldownListener;
   private ItemLimiterListener itemLimiterListener;
+  private ItemLimitMenu itemLimitMenu;
   private SpearControlListener spearControlListener;
 
   @Override
@@ -55,6 +57,8 @@ public class CelestCombatXtra extends CelestCombatPro {
 
     itemLimiterListener = new ItemLimiterListener(this);
     getServer().getPluginManager().registerEvents(itemLimiterListener, this);
+    itemLimitMenu = new ItemLimitMenu(this, itemLimiterListener);
+    getServer().getPluginManager().registerEvents(itemLimitMenu, this);
 
     spearControlListener = new SpearControlListener(this, itemCooldownManager);
     getServer().getPluginManager().registerEvents(spearControlListener, this);
@@ -85,6 +89,10 @@ public class CelestCombatXtra extends CelestCombatPro {
     } catch (ReflectiveOperationException ignored) {
       // 1.21 servers without EntityLungeEvent
     }
+  }
+
+  public ItemLimitMenu getItemLimitMenu() {
+    return itemLimitMenu;
   }
 
   /** Exposes ItemLimiterListener for bundle/restriction checks. */
@@ -121,9 +129,8 @@ public class CelestCombatXtra extends CelestCombatPro {
       spearControlListener.shutdown();
       spearControlListener = null;
     }
-    if (itemLimiterListener != null) {
-      itemLimiterListener.shutdown();
-      itemLimiterListener = null;
+    if (itemLimitMenu != null) {
+      itemLimitMenu.closeAll();
     }
     if (itemCooldownManager != null) {
       itemCooldownManager.shutdown();

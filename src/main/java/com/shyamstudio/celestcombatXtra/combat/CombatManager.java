@@ -1,5 +1,6 @@
 package com.shyamstudio.celestcombatXtra.combat;
 
+import com.shyamstudio.celestcombatXtra.cooldown.UseCooldowns;
 import lombok.Getter;
 import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
@@ -948,7 +949,7 @@ public class CombatManager {
             if (p == null || !p.isOnline()) return;
             int t = getRemainingEnderPearlCooldownTicks(p);
             if (t > 0) {
-                p.setCooldown(Material.ENDER_PEARL, t);
+                UseCooldowns.showRemaining(p, Material.ENDER_PEARL, t);
             }
         };
         Scheduler.runEntityTaskLater(player, apply, 1L);
@@ -1105,7 +1106,7 @@ public class CombatManager {
             if (p == null || !p.isOnline()) return;
             int t = getRemainingTridentCooldownTicks(p);
             if (t > 0) {
-                p.setCooldown(Material.TRIDENT, t);
+                UseCooldowns.showRemaining(p, Material.TRIDENT, t);
             }
         };
         Scheduler.runEntityTaskLater(player, apply, 1L);

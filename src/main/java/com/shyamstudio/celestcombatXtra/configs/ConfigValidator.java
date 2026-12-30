@@ -6,6 +6,7 @@ import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
+import com.shyamstudio.celestcombatXtra.features.itemlimit.ItemLimits;
 import com.shyamstudio.celestcombatXtra.listeners.EnchantLimiterListener;
 
 import java.util.ArrayList;
@@ -61,6 +62,7 @@ public final class ConfigValidator {
     }
 
     checkEnchantLimits(config, issues);
+    checkItemLimits(config, issues);
     checkPois(config, issues);
 
     return issues;
@@ -81,6 +83,19 @@ public final class ConfigValidator {
       } else if (!limits.isInt(key)) {
         issues.add("enchant_limiter.limits." + key + " must be a whole number");
       }
+    }
+  }
+
+  private static void checkItemLimits(FileConfiguration config, List<String> issues) {
+    if (!config.getBoolean("item_limiter.enabled", false)) {
+      return;
+    }
+    if (ItemLimits.parse(config.getConfigurationSection(ItemLimits.PATH), issues).isEmpty()) {
+      issues.add("item_limiter.enabled is true but it has no usable limits (add some with /ccx itemLimit)");
+    }
+    String excess = config.getString("item_limiter.excess", "DROP");
+    if (!"DROP".equalsIgnoreCase(excess) && !"DELETE".equalsIgnoreCase(excess)) {
+      issues.add("item_limiter.excess must be DROP or DELETE, not '" + excess + "'");
     }
   }
 

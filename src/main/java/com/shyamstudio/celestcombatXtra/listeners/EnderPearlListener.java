@@ -1,5 +1,6 @@
 package com.shyamstudio.celestcombatXtra.listeners;
 
+import com.shyamstudio.celestcombatXtra.cooldown.UseCooldowns;
 import lombok.RequiredArgsConstructor;
 import org.bukkit.Material;
 import org.bukkit.entity.EnderPearl;
@@ -59,9 +60,9 @@ public class EnderPearlListener implements Listener {
                 // Send cooldown message
                 int remainingTime = combatManager.getRemainingEnderPearlCooldown(player);
                 // Keep the client-side cooldown overlay in sync.
-                int remainingTicks = Math.max(0, remainingTime * 20);
+                int remainingTicks = combatManager.getRemainingEnderPearlCooldownTicks(player);
                 if (remainingTicks > 0) {
-                    player.setCooldown(Material.ENDER_PEARL, remainingTicks);
+                    UseCooldowns.showRemaining(player, Material.ENDER_PEARL, remainingTicks);
                 }
                 Map<String, String> placeholders = new HashMap<>();
                 placeholders.put("player", player.getName());
@@ -90,9 +91,9 @@ public class EnderPearlListener implements Listener {
 
                 // Send cooldown message
                 int remainingTime = combatManager.getRemainingEnderPearlCooldown(player);
-                int remainingTicks = Math.max(0, remainingTime * 20);
+                int remainingTicks = combatManager.getRemainingEnderPearlCooldownTicks(player);
                 if (remainingTicks > 0) {
-                    player.setCooldown(Material.ENDER_PEARL, remainingTicks);
+                    UseCooldowns.showRemaining(player, Material.ENDER_PEARL, remainingTicks);
                 }
                 Map<String, String> placeholders = new HashMap<>();
                 placeholders.put("player", player.getName());

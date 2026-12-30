@@ -10,7 +10,7 @@
 
 **An anti combat log and combat tag plugin for Paper, Purpur and Folia.** Players who log out mid-fight die and drop their loot. Everyone else has to finish the fight: no `/home`, no portals, no horses, no hiding in spawn.
 
-![A player logs out during combat, is struck by lightning and drops all of their items](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/combat-log.gif)
+![A player logs out during combat, is struck by lightning and drops all of their items](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/combat-log.webp)
 
 ## Why this one?
 
@@ -25,45 +25,45 @@
 ### Combat tagging
 Hitting or being hit starts a combat timer in the action bar, with an optional boss bar and nametag. End crystals, respawn anchors and TNT minecarts tag players as well. Staff kicks don't have to count as combat logging.
 
-![An end crystal explosion puts both players in combat](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/explosion-tagging.gif)
+![An end crystal explosion puts both players in combat](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/explosion-tagging.webp)
 
 ![Combat nametag above a player](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/configurablenametag.png)
 
 ### Combat zones
 Mark an arena, a warzone or any WorldGuard region. Players are in combat from the moment they step in until they leave, even if nobody has hit them.
 
-![A player walks into an arena and stays in combat until leaving it](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/combat-zone.gif)
+![A player walks into an arena and stays in combat until leaving it](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/combat-zone.webp)
 
 ### No escaping through portals
 Choose which worlds players can't travel to in combat, using a blacklist or a whitelist.
 
-![A player in combat enters a nether portal and is not allowed through](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/portal-block.gif)
+![A player in combat enters a nether portal and is not allowed through](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/portal-block.webp)
 
 ### No riding away
 Horses, boats, minecarts, happy ghasts: block all mounts or only some. Players are thrown off when they get tagged.
 
-![A player is thrown off a horse after being hit and cannot get back on](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/mount-block.gif)
+![A player is thrown off a horse after being hit and cannot get back on](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/mount-block.webp)
 
 ### Kill shield (anti-cleaning)
 Just won a fight on two hearts? For a few seconds after a kill, players who weren't part of that fight can't hurt you. The shield ends early if you attack someone new.
 
-![An outsider attacks a player who just got a kill and deals no damage](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/kill-shield.gif)
+![An outsider attacks a player who just got a kill and deals no damage](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/kill-shield.webp)
 
 ### Safe zone and claim barriers
 Players in combat see a glass wall at the edge of no-PvP regions and get pushed back. Works with **WorldGuard** regions, and with **GriefPrevention** and **Lands** claims.
 
-![Red glass barrier at the edge of a safe zone](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/safezonebarrier.png)
+![A player in combat runs for a safe zone and is stopped by a red glass wall](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/safe-zone.webp)
 
 ### Item cooldowns
 Set cooldowns for ender pearls, tridents, wind charges, maces, spears and any other item. They show in the action bar and as the normal hotbar sweep, even after rejoining.
 
-![Spear lunge on a cooldown shown in the action bar and hotbar](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/spear-cooldown.gif)
+![Spear lunge on a cooldown shown in the action bar and hotbar](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/spear-cooldown.webp)
 
 ![Several cooldowns in one action bar](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/f5cf7afe9d9ee40cfaafe0f16a88a5ace7105c9b/assets/cooldowns.png)
 
 ### Item blocking and limits
 - **Disabled items:** stop chosen items from being used in combat.
-- **Item limiter:** cap how many of an item a player can carry, such as 3 totems.
+- **Item limiter:** cap how many of an item a player can carry, such as 3 totems. Set it from an in-game menu, share one limit between several items, and choose whether extras are dropped or deleted. Armor, offhand and bundles count too.
 - **Enchant limiter:** lower or remove illegal enchants, such as Sharpness 255, however the item was obtained.
 - **Regearing:** block ender chests, shulker boxes and bundles in combat.
 
@@ -110,6 +110,10 @@ Main command: `/celestcombat-xtra`. Aliases: `/ccx`, `/combat`, `/celestcombat`.
 | `/ccx reload` | Reload the config and messages |
 | `/ccx validate` | Check the config for problems |
 | `/ccx config` | Browse and edit the config in game |
+| `/ccx itemLimit` | Open the item limit menu |
+| `/ccx itemLimit set <amount> [item]` | Limit an item (uses the one you hold if you don't name it) |
+| `/ccx itemLimit remove [item]` | Remove a limit |
+| `/ccx itemLimit list/on/off` | Show limits, or switch the limiter on or off |
 | `/ccx tag <player> [player2]` | Put players in combat |
 | `/ccx removeTag player <player>` | Take a player out of combat |
 | `/ccx removeTag world <world>` | Take everyone in a world out of combat |
@@ -124,6 +128,7 @@ Main command: `/celestcombat-xtra`. Aliases: `/ccx`, `/combat`, `/celestcombat`.
 |---|---|---|
 | `celestcombatxtra.command.use` | OP | Use the commands |
 | `celestcombatxtra.command.config` | OP | Browse and edit the config in game |
+| `celestcombatxtra.command.itemlimit` | OP | Set item limits |
 | `celestcombatxtra.update.notify` | OP | Get update notifications |
 | `celestcombatxtra.bypass.tag` | false | Never get combat tagged |
 | `celestcombatxtra.bypass.poi` | OP | Ignore combat zones |

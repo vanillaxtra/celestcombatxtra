@@ -1,5 +1,6 @@
 package com.shyamstudio.celestcombatXtra.listeners;
 
+import com.shyamstudio.celestcombatXtra.cooldown.UseCooldowns;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
@@ -185,10 +186,8 @@ public final class SpearControlListener implements Listener {
 
   private void refreshLungeOverlay(Player player, Material spearMaterial, CooldownKey key) {
     cooldownManager.refreshGeneralItemCooldownOverlay(player, key);
-    int rt = cooldownManager.getRemainingGeneralItemCooldownTicks(player, key);
-    if (rt > 0) {
-      player.setCooldown(spearMaterial, rt);
-    }
+    UseCooldowns.showRemaining(player, spearMaterial,
+        cooldownManager.getRemainingGeneralItemCooldownTicks(player, key));
   }
 
   public void shutdown() {

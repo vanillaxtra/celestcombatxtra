@@ -15,6 +15,9 @@ import java.util.Map;
  */
 public final class UseCooldowns {
 
+  /** Small differences come from server lag and rounding, and are not worth a visible restart. */
+  private static final int SWEEP_TOLERANCE_TICKS = 5;
+
   private static final Map<Material, Integer> USE_COOLDOWN_TICKS = new HashMap<>();
 
   static {
@@ -59,7 +62,20 @@ public final class UseCooldowns {
     if (player == null || material == null) return;
     int ticks = getUseCooldownTicks(material);
     if (ticks <= 0) return;
+    // Already showing one (this or a longer plugin cooldown): sending again would restart it.
+    if (player.hasCooldown(material)) return;
     player.setCooldown(material, ticks);
+  }
+
+  /**
+   * Makes the hotbar sweep match {@code remainingTicks} without restarting one that is already right.
+   * The client draws every cooldown it is sent as a full sweep, so re-sending "4s left" on each
+   * blocked click looks like the cooldown started over.
+   */
+  public static void showRemaining(Player player, Material material, int remainingTicks) {
+    if (player == null || material == null || remainingTicks <= 0) return;
+    if (Math.abs(player.getCooldown(material) - remainingTicks) <= SWEEP_TOLERANCE_TICKS) return;
+    player.setCooldown(material, remainingTicks);
   }
 }
 

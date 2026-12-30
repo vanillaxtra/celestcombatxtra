@@ -188,10 +188,20 @@ public final class ConfigValueMigrator {
   }
 
   private static void migrateItemLimiterDurations(Map<String, Object> out) {
-    copyTicksAsDuration(out, "item_limiter.scan_interval_ticks", "item_limiter.scan_interval", 10);
-    copyTicksAsDuration(out, "item_limiter.swap_grace_ticks", "item_limiter.swap_grace", 20);
     copyTicksAsDuration(out, "item_limiter.deny_message_cooldown_ticks", "item_limiter.deny_message_cooldown", 100);
-    copyTicksAsDuration(out, "item_limiter.grace_period_ticks", "item_limiter.grace_period", 3);
+    Object cooldown = out.remove("item_limiter.deny_message_cooldown");
+    if (cooldown != null) {
+      out.putIfAbsent("item_limiter.message_cooldown", cooldown);
+    }
+    Object drop = out.remove("item_limiter.drop_excess");
+    if (drop != null) {
+      out.putIfAbsent("item_limiter.excess", Boolean.FALSE.equals(drop) ? "DELETE" : "DROP");
+    }
+    // 1.4.5 checks items as they arrive, so the timed scan and its settings are gone
+    for (String unused : List.of("scan_interval", "swap_grace", "grace_period", "players_per_tick", "message_interval")) {
+      out.remove("item_limiter." + unused);
+      out.remove("item_limiter." + unused + "_ticks");
+    }
   }
 
   private static void copyTicksAsDuration(Map<String, Object> out, String ticksKey, String durationKey, int defaultTicks) {

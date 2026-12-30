@@ -2,6 +2,7 @@ package com.shyamstudio.celestcombatXtra.listeners;
 
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -18,6 +19,7 @@ import org.bukkit.entity.Snowball;
 import org.bukkit.entity.Egg;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
+import com.shyamstudio.celestcombatXtra.Scheduler;
 import com.shyamstudio.celestcombatXtra.configs.ApplyWhen;
 import com.shyamstudio.celestcombatXtra.configs.DedicatedModuleMaterials;
 import com.shyamstudio.celestcombatXtra.configs.BlockUsageWhen;
@@ -244,7 +246,7 @@ public final class GeneralItemCooldownListener implements Listener {
     int remaining = cooldownManager.getRemainingGeneralItemCooldown(player, MACE_COOLDOWN_KEY);
     int remainingTicks = cooldownManager.getRemainingGeneralItemCooldownTicks(player, MACE_COOLDOWN_KEY);
     if (remainingTicks > 0) {
-      player.setCooldown(Material.MACE, remainingTicks);
+      UseCooldowns.showRemaining(player, Material.MACE, remainingTicks);
     }
     sendMaceCooldownActionBar(player, remaining);
   }
@@ -289,7 +291,7 @@ public final class GeneralItemCooldownListener implements Listener {
       int remaining = cooldownManager.getRemainingGeneralItemCooldown(player, key);
       int remainingTicks = cooldownManager.getRemainingGeneralItemCooldownTicks(player, key);
       if (remainingTicks > 0) {
-        player.setCooldown(def.material, remainingTicks);
+        UseCooldowns.showRemaining(player, def.material, remainingTicks);
       }
       Map<String, String> placeholders = new HashMap<>();
       placeholders.put("item", def.material.name());
@@ -307,9 +309,11 @@ public final class GeneralItemCooldownListener implements Listener {
    * Covers "right-click use" items that aren't consumptions/placements/tool hits.
    * Currently: goat horn, copper horn, shield (when present in cooldowned_items).
    */
-  @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+  // Clicks in the air arrive already "cancelled" (there is no block to use), so look at the item result instead.
+  @EventHandler(priority = EventPriority.HIGH)
   public void onInteract(PlayerInteractEvent event) {
     if (!enabled) return;
+    if (event.useItemInHand() == Event.Result.DENY) return;
 
     if (event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR
         && event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) {
@@ -351,7 +355,7 @@ public final class GeneralItemCooldownListener implements Listener {
       int remaining = cooldownManager.getRemainingGeneralItemCooldown(player, key);
       int remainingTicks = cooldownManager.getRemainingGeneralItemCooldownTicks(player, key);
       if (remainingTicks > 0) {
-        player.setCooldown(def.material, remainingTicks);
+        UseCooldowns.showRemaining(player, def.material, remainingTicks);
       }
 
       Map<String, String> placeholders = new HashMap<>();
@@ -363,8 +367,12 @@ public final class GeneralItemCooldownListener implements Listener {
       return;
     }
 
-    // Start cooldown (client overlay is set inside ItemCooldownManager).
-    cooldownManager.startGeneralCooldown(player, key, def.cooldownMs);
+    // One tick later: vanilla uses the item after this event and refuses if it is already on cooldown.
+    Scheduler.runEntityTaskLater(player, () -> {
+      if (player.isOnline() && !cooldownManager.isGeneralItemOnCooldown(player, key)) {
+        cooldownManager.startGeneralCooldown(player, key, def.cooldownMs);
+      }
+    }, 1L);
   }
 
   /**
@@ -416,7 +424,7 @@ public final class GeneralItemCooldownListener implements Listener {
       int remaining = cooldownManager.getRemainingGeneralItemCooldown(player, key);
       int remainingTicks = cooldownManager.getRemainingGeneralItemCooldownTicks(player, key);
       if (remainingTicks > 0) {
-        player.setCooldown(def.material, remainingTicks);
+        UseCooldowns.showRemaining(player, def.material, remainingTicks);
       }
 
       Map<String, String> placeholders = new HashMap<>();
@@ -462,7 +470,7 @@ public final class GeneralItemCooldownListener implements Listener {
       int remaining = cooldownManager.getRemainingGeneralItemCooldown(player, key);
       int remainingTicks = cooldownManager.getRemainingGeneralItemCooldownTicks(player, key);
       if (remainingTicks > 0) {
-        player.setCooldown(def.material, remainingTicks);
+        UseCooldowns.showRemaining(player, def.material, remainingTicks);
       }
       Map<String, String> placeholders = new HashMap<>();
       placeholders.put("item", def.material.name());
@@ -509,7 +517,7 @@ public final class GeneralItemCooldownListener implements Listener {
       int remaining = cooldownManager.getRemainingGeneralItemCooldown(attacker, key);
       int remainingTicks = cooldownManager.getRemainingGeneralItemCooldownTicks(attacker, key);
       if (remainingTicks > 0) {
-        attacker.setCooldown(def.material, remainingTicks);
+        UseCooldowns.showRemaining(attacker, def.material, remainingTicks);
       }
       Map<String, String> placeholders = new HashMap<>();
       placeholders.put("item", def.material.name());

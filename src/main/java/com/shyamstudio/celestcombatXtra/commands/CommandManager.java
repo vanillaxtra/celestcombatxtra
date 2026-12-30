@@ -31,6 +31,7 @@ public class CommandManager implements CommandExecutor {
         registerCommand("killReward", new KillRewardCommand(plugin));
         registerCommand("newbieProtection", new NewbieProtectionCommand(plugin));
         registerCommand("config", new ConfigCommand(plugin));
+        registerCommand("itemLimit", new ItemLimitCommand(plugin));
         registerCommand("validate", new ValidateCommand(plugin));
 
         // Register main command handler
