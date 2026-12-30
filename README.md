@@ -10,6 +10,10 @@
 
 **An anti combat log and combat tag plugin for Paper, Purpur and Folia.** Players who log out mid-fight die and drop their loot. Everyone else has to finish the fight: no `/home`, no portals, no horses, no hiding in spawn.
 
+| Combat zones | Safe zone barrier |
+|:---:|:---:|
+| ![A player walks into an arena and stays in combat until leaving it](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/combat-zone.webp) | ![A player in combat runs for a safe zone and is stopped by a red glass wall](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/safe-zone.webp) |
+
 ![A player logs out during combat, is struck by lightning and drops all of their items](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/combat-log.webp)
 
 ## Why this one?
@@ -32,8 +36,6 @@ Hitting or being hit starts a combat timer in the action bar, with an optional b
 ### Combat zones
 Mark an arena, a warzone or any WorldGuard region. Players are in combat from the moment they step in until they leave, even if nobody has hit them.
 
-![A player walks into an arena and stays in combat until leaving it](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/combat-zone.webp)
-
 ### No escaping through portals
 Choose which worlds players can't travel to in combat, using a blacklist or a whitelist.
 
@@ -51,8 +53,6 @@ Just won a fight on two hearts? For a few seconds after a kill, players who were
 
 ### Safe zone and claim barriers
 Players in combat see a glass wall at the edge of no-PvP regions and get pushed back. Works with **WorldGuard** regions, and with **GriefPrevention** and **Lands** claims.
-
-![A player in combat runs for a safe zone and is stopped by a red glass wall](https://raw.githubusercontent.com/vanillaxtra/celestcombatxtra/main/assets/gifs/safe-zone.webp)
 
 ### Item cooldowns
 Set cooldowns for ender pearls, tridents, wind charges, maces, spears and any other item. They show in the action bar and as the normal hotbar sweep, even after rejoining.
