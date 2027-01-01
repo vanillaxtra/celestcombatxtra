@@ -3,6 +3,7 @@ package com.shyamstudio.celestcombatXtra.hooks.protection;
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
 import com.shyamstudio.celestcombatXtra.Scheduler;
 import com.shyamstudio.celestcombatXtra.combat.CombatManager;
+import com.shyamstudio.celestcombatXtra.features.poi.PoiDefinition;
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldguard.WorldGuard;
@@ -40,6 +41,7 @@ public class WorldGuardHook implements Listener {
     private final CombatManager combatManager;
 
     // Message cooldown optimization
+    private Scheduler.Task cleanupTask;
     private final Map<UUID, Long> lastMessageTime = new ConcurrentHashMap<>();
     private final long MESSAGE_COOLDOWN = 2000;
 
@@ -49,7 +51,6 @@ public class WorldGuardHook implements Listener {
 
     // Visual barrier system
     private final Map<UUID, Set<Location>> playerBarriers = new ConcurrentHashMap<>();
-    private final Map<Location, Material> originalBlocks = new ConcurrentHashMap<>();
     private final Map<Location, Set<UUID>> barrierViewers = new ConcurrentHashMap<>();
 
     // Configuration
@@ -156,6 +157,8 @@ public class WorldGuardHook implements Listener {
 
         String worldName = world.getName();
 
+        if (!globalEnabled) return false;
+
         // Check if there's a specific setting for this world
         if (worldSettings.containsKey(worldName)) {
             return worldSettings.get(worldName);
@@ -206,6 +209,8 @@ public class WorldGuardHook implements Listener {
 
         if (isSafeZone(teleportDestination)) {
             event.setCancelled(true);
+            // A cancelled hit leaves the pearl flying, and it would land again next tick
+            event.getEntity().remove();
             handlePearlTeleportBack(player, playerUUID);
         }
 
@@ -261,12 +266,12 @@ public class WorldGuardHook implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onChorusFruitTeleport(PlayerTeleportEvent event) {
-        // Check if chorus fruit blocking is disabled
-        if (!blockChorusFruit) return;
-
-        // Only handle chorus fruit teleports
-        if (event.getCause() != PlayerTeleportEvent.TeleportCause.CONSUMABLE_EFFECT) return;
+    public void onItemTeleport(PlayerTeleportEvent event) {
+        // By name: chorus fruit was CHORUS_FRUIT before it became CONSUMABLE_EFFECT
+        String cause = event.getCause().name();
+        boolean pearl = cause.equals("ENDER_PEARL");
+        boolean chorus = cause.equals("CONSUMABLE_EFFECT") || cause.equals("CHORUS_FRUIT");
+        if (!pearl && !(chorus && blockChorusFruit)) return;
 
         Player player = event.getPlayer();
 
@@ -282,7 +287,7 @@ public class WorldGuardHook implements Listener {
         // Check if destination is a safe zone
         if (isSafeZone(destination)) {
             event.setCancelled(true);
-            sendCooldownMessage(player, "combat_no_chorus_safezone");
+            sendCooldownMessage(player, pearl ? "combat_no_pearl_safezone" : "combat_no_chorus_safezone");
         }
     }
 
@@ -394,7 +399,8 @@ public class WorldGuardHook implements Listener {
         if (!isEnabledInWorld(event.getBlock().getWorld())) return;
 
         Location blockLoc = normalizeToBlockLocation(event.getBlock().getLocation());
-        if (originalBlocks.containsKey(blockLoc)) {
+        Set<UUID> viewers = barrierViewers.get(blockLoc);
+        if (viewers != null && viewers.contains(event.getPlayer().getUniqueId())) {
             event.setCancelled(true);
         }
     }
@@ -521,7 +527,6 @@ public class WorldGuardHook implements Listener {
 
         if (block.getType() != Material.AIR && block.getType().isSolid()) return;
 
-        originalBlocks.put(normalizedLoc, block.getType());
         barrierViewers.computeIfAbsent(normalizedLoc, k -> new HashSet<>()).add(player.getUniqueId());
         player.sendBlockChange(normalizedLoc, barrierMaterial.createBlockData());
     }
@@ -529,22 +534,11 @@ public class WorldGuardHook implements Listener {
     private void removeBarrierBlock(Location loc, Player player) {
         Location normalizedLoc = normalizeToBlockLocation(loc);
         Set<UUID> viewers = barrierViewers.get(normalizedLoc);
-
-        if (viewers != null) {
-            viewers.remove(player.getUniqueId());
-
-            if (viewers.isEmpty()) {
-                barrierViewers.remove(normalizedLoc);
-                Material originalType = originalBlocks.remove(normalizedLoc);
-                if (originalType != null) {
-                    player.sendBlockChange(normalizedLoc, originalType.createBlockData());
-                }
-            } else {
-                Material originalType = originalBlocks.get(normalizedLoc);
-                if (originalType != null) {
-                    player.sendBlockChange(normalizedLoc, originalType.createBlockData());
-                }
-            }
+        if (viewers == null || !viewers.remove(player.getUniqueId())) return;
+        if (viewers.isEmpty()) barrierViewers.remove(normalizedLoc);
+        // The real block as it is now, with its state (grass, water level, torches)
+        if (player.getWorld().equals(normalizedLoc.getWorld())) {
+            player.sendBlockChange(normalizedLoc, normalizedLoc.getBlock().getBlockData());
         }
     }
 
@@ -558,7 +552,8 @@ public class WorldGuardHook implements Listener {
     }
 
     private void startCleanupTask() {
-        Scheduler.runTaskTimerAsync(() -> {
+        // Main thread: it reads blocks and sends block changes
+        cleanupTask = Scheduler.runTaskTimer(() -> {
             long currentTime = System.currentTimeMillis();
 
             cleanupPlayerBarriers();
@@ -598,7 +593,6 @@ public class WorldGuardHook implements Listener {
             viewers.remove(playerUUID);
             if (viewers.isEmpty()) {
                 barrierViewers.remove(normalizedLoc);
-                originalBlocks.remove(normalizedLoc);
             }
         }
     }
@@ -743,6 +737,13 @@ public class WorldGuardHook implements Listener {
         Long lastTime = lastMessageTime.get(playerUUID);
         if (lastTime != null && currentTime - lastTime < MESSAGE_COOLDOWN) return;
         lastMessageTime.put(playerUUID, currentTime);
+        // A combat zone has no timer, so say how to get out instead of "wait 0 seconds"
+        PoiDefinition zone = plugin.getPoiManager().getActivePoi(player);
+        if (zone != null) {
+            plugin.getMessageService().sendMessage(player, "combat_leave_zone_first", Map.of("poi_name", zone.displayName()));
+            return;
+        }
+
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("player", player.getName());
         placeholders.put("time", String.valueOf(combatManager.getRemainingCombatTime(player)));
@@ -771,10 +772,15 @@ public class WorldGuardHook implements Listener {
     }
 
     public void cleanup() {
+        if (cleanupTask != null) cleanupTask.cancel();
+        // Take the glass away, or players keep seeing it until the chunk reloads
+        for (UUID uuid : new ArrayList<>(playerBarriers.keySet())) {
+            Player player = plugin.getServer().getPlayer(uuid);
+            if (player != null) removePlayerBarriers(player);
+        }
         combatPlayerPearls.clear();
         pearlThrowLocations.clear();
         playerBarriers.clear();
-        originalBlocks.clear();
         barrierViewers.clear();
         lastMessageTime.clear();
         safeZoneCache.clear();

@@ -41,7 +41,7 @@ public class EnderPearlListener implements Listener {
         if (item != null && item.getType() == Material.ENDER_PEARL &&
                 (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK)) {
 
-            if (!ConfigCompat.enderPearlFeatureEnabled(plugin.getConfig())) {
+            if (!ConfigCompat.enderPearlFeatureEnabled(plugin.getConfig()) || UseCooldowns.clicksBlockNotItem(event)) {
                 return;
             }
 
@@ -74,7 +74,8 @@ public class EnderPearlListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onProjectileLaunch(ProjectileLaunchEvent event) {
-        if (event.getEntity() instanceof EnderPearl && event.getEntity().getShooter() instanceof Player) {
+        if (event.getEntity() instanceof EnderPearl && event.getEntity().getShooter() instanceof Player
+                && ConfigCompat.enderPearlFeatureEnabled(plugin.getConfig())) {
             Player player = (Player) event.getEntity().getShooter();
 
             // Check if ender pearls are completely blocked during combat

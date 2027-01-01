@@ -100,12 +100,9 @@ public class CelestCombatXtra extends CelestCombatPro {
     return itemLimiterListener;
   }
 
-  /**
-   * Re-read wind charge + general item cooldown config (after {@code reloadConfig()}).
-   *
-   * @return reserved materials skipped in {@code item_restrictions.cooldowned_items} (may be empty)
-   */
-  public List<String> reloadPhase1Listeners() {
+  @Override
+  public List<String> reloadEverything() {
+    super.reloadEverything();
     if (windChargeListener != null) {
       windChargeListener.reloadFromConfig();
     }

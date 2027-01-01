@@ -3,6 +3,8 @@ package com.shyamstudio.celestcombatXtra.cooldown;
 import com.shyamstudio.celestcombatXtra.util.SpearMaterials;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -52,6 +54,12 @@ public final class UseCooldowns {
   }
 
   private UseCooldowns() {}
+
+  /** True when this click opens a door, chest or similar, so the held item is not being used. */
+  public static boolean clicksBlockNotItem(PlayerInteractEvent event) {
+    return event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null
+        && event.getClickedBlock().getType().isInteractable() && !event.getPlayer().isSneaking();
+  }
 
   public static int getUseCooldownTicks(Material material) {
     if (material == null) return -1;

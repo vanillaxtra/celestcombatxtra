@@ -278,6 +278,11 @@ newbie_protection_actionbar:
 # ------------------------------------------------------
 # Safe zone messages for third-party protection plugins
 # ------------------------------------------------------
+# Used instead of the "please wait" messages while a combat zone keeps the player in combat
+combat_leave_zone_first:
+  message: "&cYou can't go there in combat! &#F39C12Leave &#FFFFFF%poi_name% &#F39C12first."
+  sound: block.note_block.pling
+
 combat_no_safezone_entry:
   message: "&cCan't enter safe zone in combat! &#F39C12Please wait &#FFFFFF%time% &#F39C12seconds."
   sound: block.note_block.pling

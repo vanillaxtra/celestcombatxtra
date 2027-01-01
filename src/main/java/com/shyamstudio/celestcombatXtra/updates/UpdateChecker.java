@@ -207,6 +207,9 @@ public class UpdateChecker implements Listener {
                 connection.setRequestProperty("User-Agent", USER_AGENT);
                 connection.setRequestProperty("Accept", "application/vnd.github+json");
 
+                if (connection.getResponseCode() == 404) {
+                    return; // no GitHub release published, Modrinth is enough
+                }
                 if (connection.getResponseCode() != 200) {
                     plugin.getLogger().warning("GitHub update check failed. HTTP " + connection.getResponseCode());
                     return;

@@ -2,11 +2,15 @@ package com.shyamstudio.celestcombatXtra.listeners;
 
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -15,8 +19,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.potion.PotionType;
-import org.bukkit.entity.Snowball;
-import org.bukkit.entity.Egg;
+import org.bukkit.entity.ThrowableProjectile;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
 import com.shyamstudio.celestcombatXtra.Scheduler;
@@ -37,7 +40,6 @@ import io.papermc.paper.event.player.PlayerArmSwingEvent;
 import net.md_5.bungee.api.chat.TextComponent;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -103,9 +105,8 @@ public final class GeneralItemCooldownListener implements Listener {
     long cooldownMs = Math.max(0L, durationTicks * 50L);
 
     ApplyWhen maceWhen = ConfigCompat.applyWhen(plugin.getConfig(), "mace", ApplyWhen.ALWAYS);
-    boolean allowOutOfCombat = maceWhen == ApplyWhen.ALWAYS;
 
-    return new MaceRestrictionSettings(maceEnabled, mode, cooldownMs, allowOutOfCombat);
+    return new MaceRestrictionSettings(maceEnabled, mode, cooldownMs, maceWhen);
   }
 
   private List<String> loadDefinitions() {
@@ -157,32 +158,16 @@ public final class GeneralItemCooldownListener implements Listener {
       boolean disableInCombat = blockUsage == BlockUsageWhen.IN_COMBAT || blockUsage == BlockUsageWhen.ALWAYS;
       boolean disableOutOfCombat = blockUsage == BlockUsageWhen.OUT_OF_COMBAT || blockUsage == BlockUsageWhen.ALWAYS;
       ApplyWhen scope = ConfigCompat.entryCooldownScope(raw, ApplyWhen.ALWAYS);
-      boolean applyCooldownOutOfCombat = scope == ApplyWhen.ALWAYS;
 
       long durationMs = parseCooldownDurationMs(raw);
-      if (durationMs <= 0) continue;
+      if (durationMs <= 0 && blockUsage == BlockUsageWhen.NONE) continue;
 
       defsByMaterial.computeIfAbsent(material, k -> new ArrayList<>()).add(
           new GeneralCooldownDefinition(
-              material, potionType, durationMs, disableInCombat, disableOutOfCombat, applyCooldownOutOfCombat)
+              material, potionType, durationMs, disableInCombat, disableOutOfCombat, scope)
       );
     }
     return skippedReserved;
-  }
-
-  private static boolean parseConfigBool(Map<?, ?> raw, String key, boolean defaultValue) {
-    if (raw == null || !raw.containsKey(key)) {
-      return defaultValue;
-    }
-    Object v = raw.get(key);
-    if (v instanceof Boolean b) {
-      return b;
-    }
-    if (v instanceof String s) {
-      if ("true".equalsIgnoreCase(s)) return true;
-      if ("false".equalsIgnoreCase(s)) return false;
-    }
-    return Boolean.parseBoolean(String.valueOf(v));
   }
 
   private long parseCooldownDurationMs(Map<?, ?> raw) {
@@ -210,14 +195,48 @@ public final class GeneralItemCooldownListener implements Listener {
     return 0L;
   }
 
-  /** When {@code applyCooldownOutOfCombat} is false, ignore cooldown rules outside combat. */
   private boolean skipCooldownScope(Player player, GeneralCooldownDefinition def) {
-    if (player == null) return true;
-    return !def.applyCooldownOutOfCombat() && !plugin.getCombatManager().isInCombat(player);
+    return player == null || !def.scope().appliesWhile(plugin.getCombatManager().isInCombat(player));
+  }
+
+  /** True when this use must be stopped (not allowed right now, or still on cooldown). Tells the player why. */
+  private boolean refuses(Player player, GeneralCooldownDefinition def) {
+    boolean inCombat = plugin.getCombatManager().isInCombat(player);
+    String itemName = ItemRestrictionListener.formatItemName(def.material);
+    if (inCombat ? def.disableInCombat : def.disableOutOfCombat) {
+      UseCooldowns.applyUseCooldownIfKnown(player, def.material);
+      messageService.sendMessage(player,
+          inCombat ? "general_item_disabled_in_combat" : "general_item_disabled_out_of_combat",
+          Map.of("item", itemName));
+      return true;
+    }
+
+    CooldownKey key = toKey(def);
+    if (!cooldownManager.isGeneralItemOnCooldown(player, key)) return false;
+    UseCooldowns.showRemaining(player, def.material, cooldownManager.getRemainingGeneralItemCooldownTicks(player, key));
+    int remaining = cooldownManager.getRemainingGeneralItemCooldown(player, key);
+    if (def.material == Material.MACE) {
+      sendMaceCooldownActionBar(player, remaining);
+    } else if (!shouldSkipCooldownActionBar(player)) {
+      messageService.sendMessage(player, "general_item_cooldown",
+          Map.of("item", itemName, "time", String.valueOf(remaining)));
+    }
+    return true;
+  }
+
+  private void startCooldown(Player player, GeneralCooldownDefinition def) {
+    cooldownManager.startGeneralCooldown(player, toKey(def), def.cooldownMs);
+  }
+
+  /** One tick later: vanilla uses the item after the event and refuses if it is already on cooldown. */
+  private void startCooldownNextTick(Player player, GeneralCooldownDefinition def) {
+    Scheduler.runEntityTaskLater(player, () -> {
+      if (player.isOnline() && !cooldownManager.isGeneralItemOnCooldown(player, toKey(def))) startCooldown(player, def);
+    }, 1L);
   }
 
   /**
-   * Cancels arm swing while the mace is on plugin cooldown or disallowed out-of-combat,
+   * Cancels arm swing while the mace is on plugin cooldown,
    * so the client does not play attack animations for a hit that will not land.
    */
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -230,14 +249,7 @@ public final class GeneralItemCooldownListener implements Listener {
         : player.getInventory().getItemInOffHand();
     if (inHand == null || inHand.getType() != Material.MACE) return;
 
-    boolean inCombat = plugin.getCombatManager().isInCombat(player);
-    if (!inCombat && !maceSettings.allowOutOfCombat()) {
-      event.setCancelled(true);
-      messageService.sendMessage(player, "general_item_disabled_out_of_combat",
-          Map.of("item", ItemRestrictionListener.formatItemName(Material.MACE)));
-      return;
-    }
-
+    if (!maceSettings.when().appliesWhile(plugin.getCombatManager().isInCombat(player))) return;
     if (!cooldownManager.isGeneralItemOnCooldown(player, MACE_COOLDOWN_KEY)) {
       return;
     }
@@ -262,280 +274,97 @@ public final class GeneralItemCooldownListener implements Listener {
 
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
   public void onConsume(PlayerItemConsumeEvent event) {
-    if (!enabled) return;
-
-    Player player = event.getPlayer();
-    ItemStack item = event.getItem();
-    if (item == null || item.getType() == Material.AIR) return;
-
-    GeneralCooldownDefinition def = matchDefinition(item);
-    if (def == null) return;
-    if (skipCooldownScope(player, def)) return;
-
-    CooldownKey key = toKey(def);
-    boolean inCombat = plugin.getCombatManager().isInCombat(player);
-
-    if ((inCombat && def.disableInCombat) || (!inCombat && def.disableOutOfCombat)) {
-      event.setCancelled(true);
-      UseCooldowns.applyUseCooldownIfKnown(player, def.material);
-      sendRestrictionActionBar(
-          player,
-          inCombat ? "general_item_disabled_in_combat" : "general_item_disabled_out_of_combat",
-          Map.of("item", def.material.name())
-      );
-      return;
-    }
-
-    if (cooldownManager.isGeneralItemOnCooldown(player, key)) {
-      event.setCancelled(true);
-      int remaining = cooldownManager.getRemainingGeneralItemCooldown(player, key);
-      int remainingTicks = cooldownManager.getRemainingGeneralItemCooldownTicks(player, key);
-      if (remainingTicks > 0) {
-        UseCooldowns.showRemaining(player, def.material, remainingTicks);
-      }
-      Map<String, String> placeholders = new HashMap<>();
-      placeholders.put("item", def.material.name());
-      placeholders.put("time", String.valueOf(remaining));
-      if (!shouldSkipCooldownActionBar(player)) {
-        messageService.sendMessage(player, "general_item_cooldown", placeholders);
-      }
-      return;
-    }
-
-    cooldownManager.startGeneralCooldown(player, key, def.cooldownMs);
-  }
-
-  /**
-   * Covers "right-click use" items that aren't consumptions/placements/tool hits.
-   * Currently: goat horn, copper horn, shield (when present in cooldowned_items).
-   */
-  // Clicks in the air arrive already "cancelled" (there is no block to use), so look at the item result instead.
-  @EventHandler(priority = EventPriority.HIGH)
-  public void onInteract(PlayerInteractEvent event) {
-    if (!enabled) return;
-    if (event.useItemInHand() == Event.Result.DENY) return;
-
-    if (event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR
-        && event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) {
-      return;
-    }
-
-    Player player = event.getPlayer();
-    ItemStack item = event.getItem();
-    if (item == null || item.getType() == Material.AIR) return;
-
-    // Only handle specific "use cooldown" items here to avoid double-starting chorus fruit.
-    boolean isGoatHorn = item.getType() == Material.GOAT_HORN;
-    boolean isShield = item.getType() == Material.SHIELD;
-    boolean isCopperHorn = COPPER_HORN_MATERIAL != null && item.getType() == COPPER_HORN_MATERIAL;
-    if (!(isGoatHorn || isShield || isCopperHorn)) {
-      return;
-    }
-
-    GeneralCooldownDefinition def = matchDefinition(item);
-    if (def == null) return;
-    if (skipCooldownScope(player, def)) return;
-
-    CooldownKey key = toKey(def);
-    boolean inCombat = plugin.getCombatManager().isInCombat(player);
-
-    if ((inCombat && def.disableInCombat) || (!inCombat && def.disableOutOfCombat)) {
-      event.setCancelled(true);
-      UseCooldowns.applyUseCooldownIfKnown(player, def.material);
-      sendRestrictionActionBar(
-          player,
-          inCombat ? "general_item_disabled_in_combat" : "general_item_disabled_out_of_combat",
-          Map.of("item", def.material.name())
-      );
-      return;
-    }
-
-    if (cooldownManager.isGeneralItemOnCooldown(player, key)) {
-      event.setCancelled(true);
-      int remaining = cooldownManager.getRemainingGeneralItemCooldown(player, key);
-      int remainingTicks = cooldownManager.getRemainingGeneralItemCooldownTicks(player, key);
-      if (remainingTicks > 0) {
-        UseCooldowns.showRemaining(player, def.material, remainingTicks);
-      }
-
-      Map<String, String> placeholders = new HashMap<>();
-      placeholders.put("item", def.material.name());
-      placeholders.put("time", String.valueOf(remaining));
-      if (!shouldSkipCooldownActionBar(player)) {
-        messageService.sendMessage(player, "general_item_cooldown", placeholders);
-      }
-      return;
-    }
-
-    // One tick later: vanilla uses the item after this event and refuses if it is already on cooldown.
-    Scheduler.runEntityTaskLater(player, () -> {
-      if (player.isOnline() && !cooldownManager.isGeneralItemOnCooldown(player, key)) {
-        cooldownManager.startGeneralCooldown(player, key, def.cooldownMs);
-      }
-    }, 1L);
-  }
-
-  /**
-   * Covers throwable "use cooldown" items: snowballs and eggs.
-   */
-  @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-  public void onProjectileLaunch(ProjectileLaunchEvent event) {
-    if (!(event.getEntity() instanceof org.bukkit.entity.Projectile projectile)) return;
-    if (!(event.getEntity().getShooter() instanceof Player player)) return;
-
-    Material material = null;
-    if (projectile instanceof Snowball) {
-      material = Material.SNOWBALL;
-    } else if (projectile instanceof Egg) {
-      material = Material.EGG;
-    } else {
-      Material mainHand = player.getInventory().getItemInMainHand().getType();
-      if (SpearMaterials.isSpear(mainHand)) {
-        // spear throws start cooldown when the projectile launches
-        material = mainHand;
-      } else if (ICE_BOMB_MATERIAL != null && mainHand == ICE_BOMB_MATERIAL) {
-        material = ICE_BOMB_MATERIAL;
-      }
-    }
-
-    if (material == null) return;
-    if (!enabled) return;
-
-    GeneralCooldownDefinition def = matchDefinitionForMaterial(material);
-    if (def == null) return;
-    if (skipCooldownScope(player, def)) return;
-
-    CooldownKey key = toKey(def);
-    boolean inCombat = plugin.getCombatManager().isInCombat(player);
-
-    if ((inCombat && def.disableInCombat) || (!inCombat && def.disableOutOfCombat)) {
-      event.setCancelled(true);
-      UseCooldowns.applyUseCooldownIfKnown(player, def.material);
-      sendRestrictionActionBar(
-          player,
-          inCombat ? "general_item_disabled_in_combat" : "general_item_disabled_out_of_combat",
-          Map.of("item", def.material.name())
-      );
-      return;
-    }
-
-    if (cooldownManager.isGeneralItemOnCooldown(player, key)) {
-      event.setCancelled(true);
-      int remaining = cooldownManager.getRemainingGeneralItemCooldown(player, key);
-      int remainingTicks = cooldownManager.getRemainingGeneralItemCooldownTicks(player, key);
-      if (remainingTicks > 0) {
-        UseCooldowns.showRemaining(player, def.material, remainingTicks);
-      }
-
-      Map<String, String> placeholders = new HashMap<>();
-      placeholders.put("item", def.material.name());
-      placeholders.put("time", String.valueOf(remaining));
-      if (!shouldSkipCooldownActionBar(player)) {
-        messageService.sendMessage(player, "general_item_cooldown", placeholders);
-      }
-      return;
-    }
-
-    cooldownManager.startGeneralCooldown(player, key, def.cooldownMs);
+    handleUse(event, event.getPlayer(), matchDefinition(event.getItem()));
   }
 
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
   public void onBlockPlace(BlockPlaceEvent event) {
-    if (!enabled) return;
+    handleUse(event, event.getPlayer(), matchDefinition(event.getItemInHand()));
+  }
+
+  private void handleUse(Cancellable event, Player player, GeneralCooldownDefinition def) {
+    if (!enabled || def == null || skipCooldownScope(player, def)) return;
+    if (refuses(player, def)) {
+      event.setCancelled(true);
+    } else {
+      startCooldown(player, def);
+    }
+  }
+
+  /**
+   * Right-click items that fire no event of their own: horns, shields and rockets.
+   * Clicks in the air arrive already "cancelled" (there is no block to use), so look at the item result instead.
+   */
+  @EventHandler(priority = EventPriority.HIGH)
+  public void onInteract(PlayerInteractEvent event) {
+    if (!enabled || !event.getAction().isRightClick() || event.useItemInHand() == Event.Result.DENY) return;
+    if (UseCooldowns.clicksBlockNotItem(event)) return;
 
     Player player = event.getPlayer();
-    ItemStack item = event.getItemInHand();
-    if (item == null || item.getType() == Material.AIR) return;
+    ItemStack item = event.getItem();
+    if (item == null) return;
+    Material type = item.getType();
+    boolean rocket = type == Material.FIREWORK_ROCKET
+        && (player.isGliding() || event.getAction() == Action.RIGHT_CLICK_BLOCK);
+    if (!rocket && type != Material.GOAT_HORN && type != Material.SHIELD && type != COPPER_HORN_MATERIAL) return;
 
     GeneralCooldownDefinition def = matchDefinition(item);
-    if (def == null) return;
-    if (skipCooldownScope(player, def)) return;
-
-    CooldownKey key = toKey(def);
-    boolean inCombat = plugin.getCombatManager().isInCombat(player);
-
-    if ((inCombat && def.disableInCombat) || (!inCombat && def.disableOutOfCombat)) {
+    if (def == null || skipCooldownScope(player, def)) return;
+    if (refuses(player, def)) {
       event.setCancelled(true);
-      UseCooldowns.applyUseCooldownIfKnown(player, def.material);
-      sendRestrictionActionBar(
-          player,
-          inCombat ? "general_item_disabled_in_combat" : "general_item_disabled_out_of_combat",
-          Map.of("item", def.material.name())
-      );
-      return;
+    } else {
+      startCooldownNextTick(player, def);
     }
+  }
 
-    if (cooldownManager.isGeneralItemOnCooldown(player, key)) {
-      event.setCancelled(true);
-      int remaining = cooldownManager.getRemainingGeneralItemCooldown(player, key);
-      int remainingTicks = cooldownManager.getRemainingGeneralItemCooldownTicks(player, key);
-      if (remainingTicks > 0) {
-        UseCooldowns.showRemaining(player, def.material, remainingTicks);
-      }
-      Map<String, String> placeholders = new HashMap<>();
-      placeholders.put("item", def.material.name());
-      placeholders.put("time", String.valueOf(remaining));
-      if (!shouldSkipCooldownActionBar(player)) {
-        messageService.sendMessage(player, "general_item_cooldown", placeholders);
-      }
-      return;
+  /** Thrown items: snowballs, eggs, splash and lingering potions, experience bottles, and spears. */
+  @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+  public void onProjectileLaunch(ProjectileLaunchEvent event) {
+    if (!(event.getEntity().getShooter() instanceof Player player)) return;
+
+    GeneralCooldownDefinition def;
+    if (event.getEntity() instanceof ThrowableProjectile thrown) {
+      def = matchDefinition(thrown.getItem());
+    } else {
+      Material mainHand = player.getInventory().getItemInMainHand().getType();
+      if (!SpearMaterials.isSpear(mainHand) && (ICE_BOMB_MATERIAL == null || mainHand != ICE_BOMB_MATERIAL)) return;
+      def = matchDefinition(player.getInventory().getItemInMainHand());
     }
+    handleUse(event, player, def);
+  }
 
-    cooldownManager.startGeneralCooldown(player, key, def.cooldownMs);
+  @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+  public void onShootBow(EntityShootBowEvent event) {
+    if (event.getEntity() instanceof Player player) handleUse(event, player, matchDefinition(event.getBow()));
   }
 
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
   public void onEntityDamage(EntityDamageByEntityEvent event) {
-    if (!(event.getDamager() instanceof Player attacker)) return;
-    if (attacker.equals(event.getEntity())) return;
+    if (!(event.getDamager() instanceof Player attacker) || attacker.equals(event.getEntity())) return;
+    // A sweep belongs to the hit that just started the cooldown, and thorns is not a hit at all
+    if (event.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK
+        || event.getCause() == EntityDamageEvent.DamageCause.THORNS) return;
 
     ItemStack weapon = attacker.getInventory().getItemInMainHand();
-    if (weapon == null || weapon.getType() == Material.AIR) return;
+    if (!isHitWeapon(weapon.getType())) return;
     if (!enabled && weapon.getType() != Material.MACE) return;
-    if (!enabled && weapon.getType() == Material.MACE && !maceSettings.enabled()) return;
 
     GeneralCooldownDefinition def = resolveDefinitionForHit(weapon, event.getEntity() instanceof Player);
-    if (def == null) return;
-    if (skipCooldownScope(attacker, def)) return;
-
-    CooldownKey key = toKey(def);
-    boolean inCombat = plugin.getCombatManager().isInCombat(attacker);
-
-    if ((inCombat && def.disableInCombat) || (!inCombat && def.disableOutOfCombat)) {
+    if (def == null || skipCooldownScope(attacker, def)) return;
+    if (refuses(attacker, def)) {
       event.setCancelled(true);
-      UseCooldowns.applyUseCooldownIfKnown(attacker, def.material);
-      sendRestrictionActionBar(
-          attacker,
-          inCombat ? "general_item_disabled_in_combat" : "general_item_disabled_out_of_combat",
-          Map.of("item", def.material.name())
-      );
-      return;
+    } else {
+      startCooldown(attacker, def);
     }
-
-    if (cooldownManager.isGeneralItemOnCooldown(attacker, key)) {
-      event.setCancelled(true);
-      int remaining = cooldownManager.getRemainingGeneralItemCooldown(attacker, key);
-      int remainingTicks = cooldownManager.getRemainingGeneralItemCooldownTicks(attacker, key);
-      if (remainingTicks > 0) {
-        UseCooldowns.showRemaining(attacker, def.material, remainingTicks);
-      }
-      Map<String, String> placeholders = new HashMap<>();
-      placeholders.put("item", def.material.name());
-      placeholders.put("time", String.valueOf(remaining));
-      if (def.material == Material.MACE) {
-        sendMaceCooldownActionBar(attacker, remaining);
-      } else if (!shouldSkipCooldownActionBar(attacker)) {
-        messageService.sendMessage(attacker, "general_item_cooldown", placeholders);
-      }
-      return;
-    }
-
-    cooldownManager.startGeneralCooldown(attacker, key, def.cooldownMs);
   }
 
-  private void sendRestrictionActionBar(Player player, String key, Map<String, String> placeholders) {
-    if (player == null || key == null) return;
-    messageService.sendMessage(player, key, placeholders);
+  /** Food, blocks and other right-click items keep their cooldown for using them, not for punching with them. */
+  private static boolean isHitWeapon(Material type) {
+    return !type.isAir() && !type.isEdible() && !type.isBlock() && switch (type) {
+      case POTION, SPLASH_POTION, LINGERING_POTION, SNOWBALL, EGG, EXPERIENCE_BOTTLE, GOAT_HORN, SHIELD,
+          FIREWORK_ROCKET, BOW, CROSSBOW -> false;
+      default -> true;
+    };
   }
 
   private boolean shouldSkipCooldownActionBar(Player player) {
@@ -559,8 +388,8 @@ public final class GeneralItemCooldownListener implements Listener {
               null,
               maceSettings.cooldownMs(),
               false,
-              !maceSettings.allowOutOfCombat(),
-              true
+              false,
+              maceSettings.when()
       );
     }
 
@@ -593,20 +422,6 @@ public final class GeneralItemCooldownListener implements Listener {
     return null;
   }
 
-  private GeneralCooldownDefinition matchDefinitionForMaterial(Material material) {
-    if (material == null) return null;
-    List<GeneralCooldownDefinition> candidates = defsByMaterial.get(material);
-    if (candidates == null || candidates.isEmpty()) return null;
-
-    // For non-meta items (snowballs/eggs), prefer material-only definitions.
-    for (GeneralCooldownDefinition def : candidates) {
-      if (def.potionType == null) return def;
-    }
-
-    // Fallback: first candidate.
-    return candidates.get(0);
-  }
-
   private PotionType getPotionType(ItemStack item) {
     if (item == null) return null;
     if (!(item.getItemMeta() instanceof PotionMeta meta)) return null;
@@ -634,7 +449,7 @@ public final class GeneralItemCooldownListener implements Listener {
       long cooldownMs,
       boolean disableInCombat,
       boolean disableOutOfCombat,
-      boolean applyCooldownOutOfCombat
+      ApplyWhen scope
   ) {}
 
   private enum MaceAttackMode {
@@ -646,7 +461,7 @@ public final class GeneralItemCooldownListener implements Listener {
       boolean enabled,
       MaceAttackMode attackMode,
       long cooldownMs,
-      boolean allowOutOfCombat
+      ApplyWhen when
   ) {}
 }
 

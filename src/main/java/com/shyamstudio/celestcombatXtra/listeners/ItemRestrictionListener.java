@@ -3,9 +3,12 @@ package com.shyamstudio.celestcombatXtra.listeners;
 import lombok.RequiredArgsConstructor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityResurrectEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.inventory.ItemStack;
 
@@ -17,9 +20,9 @@ import com.shyamstudio.celestcombatXtra.cooldown.UseCooldowns;
 
 import net.md_5.bungee.api.chat.TextComponent;
 
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -50,26 +53,40 @@ public class ItemRestrictionListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlayerItemConsume(PlayerItemConsumeEvent event) {
-        if (!isDisabledItemsEnabled()) {
-            return;
+        if (isBlocked(event.getPlayer(), event.getItem(), true)) {
+            event.setCancelled(true);
         }
+    }
 
-        Player player = event.getPlayer();
-        ItemStack item = event.getItem();
-
-        if (combatManager.isInCombat(player)) {
-            List<String> disabledItems = getDisabledItemsList();
-
-            if (isItemDisabled(item.getType(), disabledItems)) {
-                event.setCancelled(true);
-                UseCooldowns.applyUseCooldownIfKnown(player, item.getType());
-
-                Map<String, String> placeholders = new HashMap<>();
-                placeholders.put("player", player.getName());
-                placeholders.put("item", formatItemName(item.getType()));
-                sendRestrictionActionBar(player, "item_use_blocked_in_combat", placeholders);
-            }
+    // Everything that is not eaten or drunk: thrown potions, bows, blocks, rockets, buckets...
+    // Clicks in the air arrive already "cancelled", so look at the item result instead.
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onUse(PlayerInteractEvent event) {
+        if (!event.getAction().isRightClick() || event.useItemInHand() == Event.Result.DENY) return;
+        // Opening a chest still works, and says nothing about the item in hand
+        if (isBlocked(event.getPlayer(), event.getItem(), !UseCooldowns.clicksBlockNotItem(event))) {
+            event.setUseItemInHand(Event.Result.DENY);
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onTotem(EntityResurrectEvent event) {
+        if (event.getEntity() instanceof Player player && event.getHand() != null
+                && isBlocked(player, player.getInventory().getItem(event.getHand()), true)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** {@code tell}: also message the player and show the hotbar sweep when the answer is yes. */
+    private boolean isBlocked(Player player, ItemStack item, boolean tell) {
+        if (item == null || item.getType().isAir() || !isDisabledItemsEnabled()) return false;
+        if (!combatManager.isInCombat(player) || !isItemDisabled(item.getType(), getDisabledItemsList())) return false;
+        if (!tell) return true;
+
+        UseCooldowns.applyUseCooldownIfKnown(player, item.getType());
+        sendRestrictionActionBar(player, "item_use_blocked_in_combat",
+                Map.of("player", player.getName(), "item", formatItemName(item.getType())));
+        return true;
     }
 
     private boolean isItemDisabled(Material itemType, List<String> disabledItems) {
@@ -79,7 +96,7 @@ public class ItemRestrictionListener implements Listener {
         return disabledItems.stream()
                 .anyMatch(disabledItem ->
                         itemType.name().equalsIgnoreCase(disabledItem)
-                                || itemType.name().contains(disabledItem)
+                                || itemType.name().contains(disabledItem.toUpperCase(Locale.ROOT))
                 );
     }
 

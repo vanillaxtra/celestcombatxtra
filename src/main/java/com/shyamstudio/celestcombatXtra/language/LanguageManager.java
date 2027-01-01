@@ -221,11 +221,14 @@ public class LanguageManager {
         YamlConfiguration userConfig = new YamlConfiguration();
 
         // Check if the default resource exists before trying to load it
-        boolean defaultResourceExists = plugin.getResource("language/" + defaultLocale + "/" + fileName) != null;
+        // Languages that are not bundled start from the English file
+        String bundled = "language/" + locale + "/" + fileName;
+        String resource = plugin.getResource(bundled) != null ? bundled : "language/en_US/" + fileName;
+        boolean defaultResourceExists = plugin.getResource(resource) != null;
 
         // Load default configuration from resources if it exists
         if (defaultResourceExists) {
-            try (InputStream inputStream = plugin.getResource("language/" + defaultLocale + "/" + fileName)) {
+            try (InputStream inputStream = plugin.getResource(resource)) {
                 if (inputStream != null) {
                     defaultConfig.loadFromString(new String(inputStream.readAllBytes()));
                 }
@@ -236,7 +239,7 @@ public class LanguageManager {
 
         // Create file if it doesn't exist and the default resource exists
         if (!file.exists() && defaultResourceExists) {
-            try (InputStream inputStream = plugin.getResource("language/" + defaultLocale + "/" + fileName)) {
+            try (InputStream inputStream = plugin.getResource(resource)) {
                 if (inputStream != null) {
                     file.getParentFile().mkdirs(); // Ensure parent directory exists
                     Files.copy(inputStream, file.toPath());

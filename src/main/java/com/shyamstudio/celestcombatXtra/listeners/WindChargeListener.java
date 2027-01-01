@@ -80,6 +80,7 @@ public final class WindChargeListener implements Listener {
     Action action = event.getAction();
     if (item == null || item.getType() != Material.WIND_CHARGE) return;
     if (!(action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK)) return;
+    if (UseCooldowns.clicksBlockNotItem(event)) return;
 
     boolean inCombat = plugin.getCombatManager().isInCombat(player);
     if (!applyWhen.appliesWhile(inCombat)) return;

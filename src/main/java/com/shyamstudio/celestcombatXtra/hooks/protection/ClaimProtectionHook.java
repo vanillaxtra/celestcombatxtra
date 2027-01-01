@@ -13,11 +13,13 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.util.Vector;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
 import com.shyamstudio.celestcombatXtra.Scheduler;
 import com.shyamstudio.celestcombatXtra.combat.CombatManager;
+import com.shyamstudio.celestcombatXtra.features.poi.PoiDefinition;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -40,12 +42,12 @@ public abstract class ClaimProtectionHook implements Listener {
     protected final CombatManager combatManager;
 
     // Message cooldown optimization
+    private Scheduler.Task cleanupTask;
     private final Map<UUID, Long> lastMessageTime = new ConcurrentHashMap<>();
     private final long MESSAGE_COOLDOWN = 2000; // 2 seconds cooldown between messages
 
     // Visual barrier system
     private final Map<UUID, Set<Location>> playerBarriers = new ConcurrentHashMap<>();
-    private final Map<Location, Material> originalBlocks = new ConcurrentHashMap<>();
     private final Map<Location, Set<UUID>> barrierViewers = new ConcurrentHashMap<>();
 
     // Configuration
@@ -59,8 +61,7 @@ public abstract class ClaimProtectionHook implements Listener {
     // Cache for performance optimization
     private final Map<String, Boolean> claimCache = new ConcurrentHashMap<>();
     private long lastCacheClean = System.currentTimeMillis();
-    private static final long CACHE_CLEAN_INTERVAL = 30000; // 30 seconds
-    private static final int MAX_CACHE_SIZE = 1000;
+    private static final long CACHE_CLEAN_INTERVAL = 10000; // 10 seconds
 
     protected ClaimProtectionHook(CelestCombatPro plugin, CombatManager combatManager) {
         this.plugin = plugin;
@@ -128,6 +129,8 @@ public abstract class ClaimProtectionHook implements Listener {
 
         String worldName = world.getName();
 
+        if (!globalEnabled) return false;
+
         // Check if there's a specific setting for this world
         if (worldSettings.containsKey(worldName)) {
             return worldSettings.get(worldName);
@@ -177,11 +180,25 @@ public abstract class ClaimProtectionHook implements Listener {
             pushPlayerBack(player, from, to);
 
             // Send message
-            sendCooldownMessage(player);
+            sendCooldownMessage(player, "combat_no_claim_entry");
         }
 
         // Update visual barriers regardless of movement result
         updatePlayerBarriers(player);
+    }
+
+    /** Pearls and chorus fruit would skip the barrier. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onItemTeleport(PlayerTeleportEvent event) {
+        String cause = event.getCause().name();
+        if (!cause.equals("ENDER_PEARL") && !cause.equals("CONSUMABLE_EFFECT") && !cause.equals("CHORUS_FRUIT")) return;
+
+        Player player = event.getPlayer();
+        if (!isEnabledAtLocation(event.getTo()) || !combatManager.isInCombat(player)) return;
+        if (isInProtectedClaim(event.getFrom(), player) || !isInProtectedClaim(event.getTo(), player)) return;
+
+        event.setCancelled(true);
+        sendCooldownMessage(player, "combat_no_pearl_claim");
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -269,7 +286,8 @@ public abstract class ClaimProtectionHook implements Listener {
         Location blockLoc = normalizeToBlockLocation(event.getBlock().getLocation());
 
         // Check if this block is part of a barrier system
-        if (originalBlocks.containsKey(blockLoc)) {
+        Set<UUID> viewers = barrierViewers.get(blockLoc);
+        if (viewers != null && viewers.contains(event.getPlayer().getUniqueId())) {
             // Don't allow breaking barrier blocks
             event.setCancelled(true);
         }
@@ -445,8 +463,6 @@ public abstract class ClaimProtectionHook implements Listener {
             return;
         }
 
-        // Store original block type
-        originalBlocks.put(normalizedLoc, block.getType());
 
         // Add player to viewers of this barrier
         barrierViewers.computeIfAbsent(normalizedLoc, k -> new HashSet<>()).add(player.getUniqueId());
@@ -459,28 +475,13 @@ public abstract class ClaimProtectionHook implements Listener {
      * Removes a barrier block at the specified location for the player
      */
     private void removeBarrierBlock(Location loc, Player player) {
-        // Normalize location to block coordinates
         Location normalizedLoc = normalizeToBlockLocation(loc);
-
         Set<UUID> viewers = barrierViewers.get(normalizedLoc);
-        if (viewers != null) {
-            viewers.remove(player.getUniqueId());
-
-            // If no more viewers, clean up completely
-            if (viewers.isEmpty()) {
-                barrierViewers.remove(normalizedLoc);
-                Material originalType = originalBlocks.remove(normalizedLoc);
-                if (originalType != null) {
-                    // Restore original block for the player
-                    player.sendBlockChange(normalizedLoc, originalType.createBlockData());
-                }
-            } else {
-                // Just restore original block for this player
-                Material originalType = originalBlocks.get(normalizedLoc);
-                if (originalType != null) {
-                    player.sendBlockChange(normalizedLoc, originalType.createBlockData());
-                }
-            }
+        if (viewers == null || !viewers.remove(player.getUniqueId())) return;
+        if (viewers.isEmpty()) barrierViewers.remove(normalizedLoc);
+        // The real block as it is now, with its state (grass, water level, torches)
+        if (player.getWorld().equals(normalizedLoc.getWorld())) {
+            player.sendBlockChange(normalizedLoc, normalizedLoc.getBlock().getBlockData());
         }
     }
 
@@ -500,7 +501,8 @@ public abstract class ClaimProtectionHook implements Listener {
      * Enhanced cleanup task with better memory management
      */
     private void startCleanupTask() {
-        Scheduler.runTaskTimerAsync(() -> {
+        // Main thread: it reads blocks and sends block changes
+        cleanupTask = Scheduler.runTaskTimer(() -> {
             long currentTime = System.currentTimeMillis();
 
             // Clean up barriers for players no longer in combat
@@ -547,7 +549,6 @@ public abstract class ClaimProtectionHook implements Listener {
             viewers.remove(playerUUID);
             if (viewers.isEmpty()) {
                 barrierViewers.remove(normalizedLoc);
-                originalBlocks.remove(normalizedLoc);
             }
         }
     }
@@ -559,10 +560,8 @@ public abstract class ClaimProtectionHook implements Listener {
 
     private void cleanupClaimCache(long currentTime) {
         if (currentTime - lastCacheClean > CACHE_CLEAN_INTERVAL) {
-            // Clean cache if it's too large
-            if (claimCache.size() > MAX_CACHE_SIZE) {
-                claimCache.clear();
-            }
+            // Forget everything, so new claims and trust changes are noticed
+            claimCache.clear();
             lastCacheClean = currentTime;
         }
     }
@@ -594,7 +593,7 @@ public abstract class ClaimProtectionHook implements Listener {
         return isProtected;
     }
 
-    private void sendCooldownMessage(Player player) {
+    private void sendCooldownMessage(Player player, String messageKey) {
         UUID playerUUID = player.getUniqueId();
         long currentTime = System.currentTimeMillis();
 
@@ -608,10 +607,17 @@ public abstract class ClaimProtectionHook implements Listener {
         lastMessageTime.put(playerUUID, currentTime);
 
         // Send message
+        // A combat zone has no timer, so say how to get out instead of "wait 0 seconds"
+        PoiDefinition zone = plugin.getPoiManager().getActivePoi(player);
+        if (zone != null) {
+            plugin.getMessageService().sendMessage(player, "combat_leave_zone_first", Map.of("poi_name", zone.displayName()));
+            return;
+        }
+
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("player", player.getName());
         placeholders.put("time", String.valueOf(combatManager.getRemainingCombatTime(player)));
-        plugin.getMessageService().sendMessage(player, "combat_no_claim_entry", placeholders);
+        plugin.getMessageService().sendMessage(player, messageKey, placeholders);
     }
 
     /**
@@ -643,8 +649,13 @@ public abstract class ClaimProtectionHook implements Listener {
      * Cleanup method to be called when plugin is disabled
      */
     public void cleanup() {
+        if (cleanupTask != null) cleanupTask.cancel();
+        // Take the glass away, or players keep seeing it until the chunk reloads
+        for (UUID uuid : new ArrayList<>(playerBarriers.keySet())) {
+            Player player = plugin.getServer().getPlayer(uuid);
+            if (player != null) removePlayerBarriers(player);
+        }
         playerBarriers.clear();
-        originalBlocks.clear();
         barrierViewers.clear();
         lastMessageTime.clear();
         claimCache.clear();

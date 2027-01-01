@@ -38,15 +38,19 @@ import lombok.Getter;
 import lombok.experimental.Accessors;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.List;
+import java.util.Locale;
 
 @Getter
 @Accessors(chain = false)
 public class CelestCombatPro extends JavaPlugin {
   @Getter
   private static CelestCombatPro instance;
-  private final boolean debugMode = getConfig().getBoolean("debug", false);
+  private boolean debugMode = getConfig().getBoolean("debug", false);
   private LanguageManager languageManager;
   private MessageService messageService;
   private UpdateChecker updateChecker;
@@ -229,53 +233,64 @@ public class CelestCombatPro extends JavaPlugin {
       poiManager.rescanOnlinePlayers();
     }
 
-    if (getConfig().getBoolean("safezone_protection.enabled", false)) {
-      if (hasWorldGuard) {
-        worldGuardHook = new WorldGuardHook(this, combatManager);
-        getServer().getPluginManager().registerEvents(worldGuardHook, this);
-        debug("WorldGuard safezone protection enabled");
-      } else {
-        getLogger().warning("safezone_protection.enabled is true but WorldGuard is not installed.");
-      }
-    } else if (hasWorldGuard) {
-      getLogger().info("Found WorldGuard but safe zone barrier is disabled in config.");
-    }
-
+    updateProtectionHooks();
     ConfigValidator.logIssues(this, ConfigValidator.collectIssues(this));
+  }
 
-    if (getConfig().getBoolean("claim_protection.enabled", true)) {
-      String claimBackend = getConfig().getString("claim_protection.backend", "auto").toLowerCase();
-      boolean wantsGriefPrevention = "griefprevention".equals(claimBackend)
-          || ("auto".equals(claimBackend) && hasGriefPrevention);
-      boolean wantsLands = "lands".equals(claimBackend)
-          || ("auto".equals(claimBackend) && !hasGriefPrevention);
-
-      if (wantsGriefPrevention && hasGriefPrevention) {
-        griefPreventionHook = new GriefPreventionHook(this, combatManager);
-        getServer().getPluginManager().registerEvents(griefPreventionHook, this);
-        debug("Claim system integration enabled (backend: GriefPrevention)");
-      } else if (wantsLands && hasLands) {
-        landsHook = new LandsHook(this, combatManager);
-        getServer().getPluginManager().registerEvents(landsHook, this);
-        debug("Claim system integration enabled (backend: Lands)");
-      } else if ("griefprevention".equals(claimBackend) || "lands".equals(claimBackend)) {
-        getLogger().warning("claim_protection.backend is set to '" + claimBackend
-            + "' but that plugin isn't installed/enabled - claim protection is disabled.");
-      } else if (hasGriefPrevention || hasLands) {
-        getLogger().warning("Claim protection is enabled but no supported claim plugin was detected.");
-      }
-    } else if (hasGriefPrevention || hasLands) {
-      getLogger().info("Found a supported claim plugin but claim protection is disabled in config.");
+  /** Starts, stops or refreshes each integration so it matches the config. Runs at startup and on every reload. */
+  private void updateProtectionHooks() {
+    boolean wantsSafeZones = hasWorldGuard && getConfig().getBoolean("safezone_protection.enabled", false);
+    if (!wantsSafeZones && worldGuardHook != null) {
+      worldGuardHook.cleanup();
+      HandlerList.unregisterAll(worldGuardHook);
+      worldGuardHook = null;
+    } else if (wantsSafeZones && worldGuardHook == null) {
+      worldGuardHook = new WorldGuardHook(this, combatManager);
+      getServer().getPluginManager().registerEvents(worldGuardHook, this);
+    } else if (worldGuardHook != null) {
+      worldGuardHook.reloadConfig();
     }
 
-    if (hasHuskSync && getConfig().getBoolean("husksync.enabled", true)) {
+    String backend = getConfig().getString("claim_protection.backend", "auto").toLowerCase(Locale.ROOT);
+    boolean claims = getConfig().getBoolean("claim_protection.enabled", false);
+    boolean wantsGriefPrevention = claims && hasGriefPrevention
+        && ("griefprevention".equals(backend) || "auto".equals(backend));
+    boolean wantsLands = claims && hasLands
+        && ("lands".equals(backend) || ("auto".equals(backend) && !hasGriefPrevention));
+    if (!wantsGriefPrevention && griefPreventionHook != null) {
+      griefPreventionHook.cleanup();
+      HandlerList.unregisterAll(griefPreventionHook);
+      griefPreventionHook = null;
+    } else if (wantsGriefPrevention && griefPreventionHook == null) {
+      griefPreventionHook = new GriefPreventionHook(this, combatManager);
+      getServer().getPluginManager().registerEvents(griefPreventionHook, this);
+    } else if (griefPreventionHook != null) {
+      griefPreventionHook.reloadConfig();
+    }
+    if (!wantsLands && landsHook != null) {
+      landsHook.cleanup();
+      HandlerList.unregisterAll(landsHook);
+      landsHook = null;
+    } else if (wantsLands && landsHook == null) {
+      landsHook = new LandsHook(this, combatManager);
+      getServer().getPluginManager().registerEvents(landsHook, this);
+    } else if (landsHook != null) {
+      landsHook.reloadConfig();
+    }
+
+    boolean wantsHuskSync = hasHuskSync && getConfig().getBoolean("husksync.enabled", true);
+    if (!wantsHuskSync && huskSyncHook != null) {
+      huskSyncHook.cleanup();
+      HandlerList.unregisterAll(huskSyncHook);
+      huskSyncHook = null;
+      combatManager.setHuskSyncHook(null);
+    } else if (wantsHuskSync && huskSyncHook == null) {
       huskSyncHook = new HuskSyncHook(this);
       getServer().getPluginManager().registerEvents(huskSyncHook, this);
       combatManager.setHuskSyncHook(huskSyncHook);
-      debug("HuskSync integration enabled - combat-log inventory desync fix active");
-    } else if (hasHuskSync) {
-      getLogger().info("Found HuskSync but the integration is disabled in config (husksync.enabled: false).");
     }
+    debug("Integrations: safe zones=" + wantsSafeZones + ", GriefPrevention=" + wantsGriefPrevention
+        + ", Lands=" + wantsLands + ", HuskSync=" + wantsHuskSync);
   }
 
   private boolean isPluginEnabled(String pluginName) {
@@ -363,21 +378,24 @@ public class CelestCombatPro extends JavaPlugin {
     player.spigot().sendMessage(ChatMessageType.ACTION_BAR, components);
   }
 
-  public void reload() {
-    if (worldGuardHook != null) {
-      worldGuardHook.cleanup();
-    }
+  /**
+   * Re-reads config.yml and the messages and applies them everywhere.
+   *
+   * @return materials skipped in {@code item_restrictions.cooldowned_items} because they have their own section
+   */
+  public List<String> reloadEverything() {
+    reloadConfig();
+    debugMode = getConfig().getBoolean("debug", false);
+    languageManager.reloadLanguages();
+    messageService.clearKeyExistsCache();
+    refreshTimeCache();
 
-    if (griefPreventionHook != null) {
-      griefPreventionHook.cleanup();
-    }
-
-    if (landsHook != null) {
-      landsHook.cleanup();
-    }
-
-    if (huskSyncHook != null) {
-      huskSyncHook.cleanup();
-    }
+    combatManager.reloadConfig();
+    killRewardManager.loadConfig();
+    newbieProtectionManager.reloadConfig();
+    updateProtectionHooks();
+    poiManager.reloadFromConfig();
+    poiManager.rescanOnlinePlayers();
+    return List.of();
   }
 }

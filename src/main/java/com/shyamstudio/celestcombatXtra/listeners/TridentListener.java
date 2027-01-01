@@ -50,31 +50,15 @@ public class TridentListener implements Listener {
     private final Map<UUID, Location> riptideOriginalLocations = new ConcurrentHashMap<>();
 
     /**
-     * {@link PlayerInteractEvent#getItem()} is often {@code null} on {@link Action#RIGHT_CLICK_AIR} even when the
-     * player is clearly using a trident — only block clicks reliably populate it. Resolve from the interacting hand.
+     * {@link PlayerInteractEvent#getItem()} can be {@code null} on {@link Action#RIGHT_CLICK_AIR}, so fall back to the
+     * clicking hand. Only that hand: a trident in the offhand must not block using what is in the main hand.
      */
     private static ItemStack resolveTridentUsed(PlayerInteractEvent event) {
-        Player player = event.getPlayer();
-        ItemStack fromEvent = event.getItem();
-        if (fromEvent != null && fromEvent.getType() == Material.TRIDENT) {
-            return fromEvent;
+        ItemStack item = event.getItem();
+        if (item == null && event.getHand() != null) {
+            item = event.getPlayer().getInventory().getItem(event.getHand());
         }
-        EquipmentSlot hand = event.getHand();
-        if (hand == EquipmentSlot.OFF_HAND) {
-            ItemStack off = player.getInventory().getItemInOffHand();
-            if (off != null && off.getType() == Material.TRIDENT) {
-                return off;
-            }
-        }
-        ItemStack main = player.getInventory().getItemInMainHand();
-        if (main != null && main.getType() == Material.TRIDENT) {
-            return main;
-        }
-        ItemStack off = player.getInventory().getItemInOffHand();
-        if (off != null && off.getType() == Material.TRIDENT) {
-            return off;
-        }
-        return null;
+        return item;
     }
 
     private static void denyTridentInteract(PlayerInteractEvent event, Action action) {
@@ -99,7 +83,7 @@ public class TridentListener implements Listener {
             return;
         }
 
-        if (!ConfigCompat.tridentFeatureEnabled(plugin.getConfig())) {
+        if (!ConfigCompat.tridentFeatureEnabled(plugin.getConfig()) || UseCooldowns.clicksBlockNotItem(event)) {
             return;
         }
 
@@ -135,15 +119,11 @@ public class TridentListener implements Listener {
                 sendCooldownMessage(player);
             }
         }
-
-        // When allowed to use trident and right-clicking a block, deny block interaction so trident can charge
-        if (action == Action.RIGHT_CLICK_BLOCK) {
-            event.setUseInteractedBlock(Event.Result.DENY);
-        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onRiptideUse(PlayerRiptideEvent event) {
+        if (!ConfigCompat.tridentFeatureEnabled(plugin.getConfig())) return;
         Player player = event.getPlayer();
 
         // Check if trident usage is banned in this world
@@ -183,6 +163,7 @@ public class TridentListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlayerLaunchProjectile(PlayerLaunchProjectileEvent event) {
+        if (!ConfigCompat.tridentFeatureEnabled(plugin.getConfig())) return;
         if (!(event.getProjectile() instanceof Trident)) return;
         Player player = event.getPlayer();
         if (!combatManager.isInCombat(player) || !isTridentBlockedInCombat()) return;
@@ -192,7 +173,8 @@ public class TridentListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onProjectileLaunch(ProjectileLaunchEvent event) {
-        if (event.getEntity() instanceof Trident && event.getEntity().getShooter() instanceof Player) {
+        if (event.getEntity() instanceof Trident && event.getEntity().getShooter() instanceof Player
+                && ConfigCompat.tridentFeatureEnabled(plugin.getConfig())) {
             Player player = (Player) event.getEntity().getShooter();
 
             // Check if trident usage is banned in this world

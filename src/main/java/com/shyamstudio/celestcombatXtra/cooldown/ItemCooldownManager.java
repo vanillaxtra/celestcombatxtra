@@ -50,21 +50,12 @@ public final class ItemCooldownManager {
       long now = System.currentTimeMillis();
 
       // Wind charge cleanup
-      windChargeCooldownEnds.entrySet().removeIf(entry -> {
-        UUID uuid = entry.getKey();
-        Long end = entry.getValue();
-        return end == null || now > end || plugin.getServer().getPlayer(uuid) == null;
-      });
+      // Kept while the player is offline, so rejoining does not skip a cooldown
+      windChargeCooldownEnds.values().removeIf(end -> now > end);
 
       // General cleanup
-      generalItemCooldownEnds.entrySet().removeIf(entry -> {
-        UUID uuid = entry.getKey();
-        Map<CooldownKey, Long> map = entry.getValue();
-        if (map == null || plugin.getServer().getPlayer(uuid) == null) {
-          return true;
-        }
-
-        map.entrySet().removeIf(e -> e.getValue() == null || now > e.getValue());
+      generalItemCooldownEnds.values().removeIf(map -> {
+        map.values().removeIf(end -> now > end);
         return map.isEmpty();
       });
 

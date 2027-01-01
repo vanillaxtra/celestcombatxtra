@@ -46,12 +46,18 @@ public class CombatAPIImpl implements CombatAPI {
         Bukkit.getPluginManager().callEvent(combatEvent);
     }
     
+    /** 0 when only a combat zone keeps the player in combat, because then there is no timer. */
+    private long combatTimeSoFar(Player player) {
+        Long end = combatManager.getPlayersInCombat().get(player.getUniqueId());
+        return end == null ? 0L : System.currentTimeMillis() - (end - getCombatDuration() * 1000);
+    }
+
     @Override
     public void removeFromCombat(Player player) {
         if (player == null || !isInCombat(player)) return;
         
         Player lastAttacker = getCombatOpponent(player);
-        long totalCombatTime = System.currentTimeMillis() - (combatManager.getPlayersInCombat().get(player.getUniqueId()) - (getCombatDuration() * 1000));
+        long totalCombatTime = combatTimeSoFar(player);
         
         combatManager.removeFromCombat(player);
         
@@ -64,7 +70,7 @@ public class CombatAPIImpl implements CombatAPI {
         if (player == null || !isInCombat(player)) return;
         
         Player lastAttacker = getCombatOpponent(player);
-        long totalCombatTime = System.currentTimeMillis() - (combatManager.getPlayersInCombat().get(player.getUniqueId()) - (getCombatDuration() * 1000));
+        long totalCombatTime = combatTimeSoFar(player);
         
         combatManager.removeFromCombatSilently(player);
         

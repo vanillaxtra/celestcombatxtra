@@ -96,7 +96,7 @@ public class AntiCleanManager implements Listener {
   public void onDamage(EntityDamageByEntityEvent event) {
     if (!enabled() || shields.isEmpty()) return;
     if (!(event.getEntity() instanceof Player target)) return;
-    Player attacker = resolveAttacker(event.getDamager());
+    Player attacker = resolveAttacker(event);
     if (attacker == null || attacker.equals(target)) return;
 
     // The shielded player starts a new fight with an outsider: shield ends.
@@ -119,10 +119,12 @@ public class AntiCleanManager implements Listener {
     shields.remove(event.getPlayer().getUniqueId());
   }
 
-  private static Player resolveAttacker(Entity damager) {
+  private static Player resolveAttacker(EntityDamageByEntityEvent event) {
+    Entity damager = event.getDamager();
     if (damager instanceof Player p) return p;
     if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Player p) return p;
-    return null;
+    // Crystals and TNT: the player who set them off
+    return event.getDamageSource().getCausingEntity() instanceof Player p ? p : null;
   }
 
   public void shutdown() {

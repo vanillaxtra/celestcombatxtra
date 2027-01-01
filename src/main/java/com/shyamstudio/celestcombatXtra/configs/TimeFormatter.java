@@ -77,8 +77,8 @@ public class TimeFormatter {
         if (result == -1L) {
             // Parsing failed
             plugin.getLogger().warning("Failed to parse time value for '" + path +
-                    "' (value: '" + timeString + "'). Using 1h as fallback.");
-            result = 3600L * 20L; // 1 hour in ticks
+                    "' (value: '" + timeString + "'). Using " + defaultValue + " instead.");
+            result = parseTimeToTicks(defaultValue, 0L);
         }
 
         // Cache the result

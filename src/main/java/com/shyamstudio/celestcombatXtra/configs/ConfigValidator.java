@@ -35,10 +35,6 @@ public final class ConfigValidator {
         issues.add("claim_protection.enabled is true but no claim plugin was found");
       }
     }
-    if (config.getBoolean("husksync.enabled", false) && !CelestCombatPro.hasHuskSync) {
-      issues.add("husksync.enabled is true but HuskSync is not installed");
-    }
-
     warnUnknownWorlds(config, "newbie_protection.worlds", issues);
     warnUnknownWorlds(config, "safezone_protection.worlds", issues);
     warnUnknownWorlds(config, "claim_protection.worlds", issues);

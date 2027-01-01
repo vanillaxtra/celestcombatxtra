@@ -1,18 +1,24 @@
 package com.shyamstudio.celestcombatXtra.listeners;
 
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.Damageable;
-import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+
+import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
 import com.shyamstudio.celestcombatXtra.Scheduler;
@@ -40,11 +46,13 @@ public final class ElytraCombatAbuseListener implements Listener {
 
   private final Map<UUID, Integer> strikes = new ConcurrentHashMap<>();
   private final Map<UUID, Scheduler.Task> pendingRestoreTasks = new ConcurrentHashMap<>();
-  private final Map<UUID, Integer> pendingSavedDamage = new ConcurrentHashMap<>();
+  /** Real damage of an elytra we broke for a while. On the item itself, so it can be repaired wherever it ends up. */
+  private final NamespacedKey savedDamageKey;
 
   public ElytraCombatAbuseListener(CelestCombatPro plugin, CombatManager combatManager) {
     this.plugin = plugin;
     this.combatManager = combatManager;
+    this.savedDamageKey = new NamespacedKey(plugin, "elytra_real_damage");
   }
 
   /** True if the new {@code elytra:} block exists in config (saved default or user-added). */
@@ -108,15 +116,34 @@ public final class ElytraCombatAbuseListener implements Listener {
     strikes.remove(event.getPlayer().getUniqueId());
   }
 
-  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  // Before the combat log punishment (HIGHEST) drops the inventory
+  @EventHandler(priority = EventPriority.LOWEST)
   public void onQuit(PlayerQuitEvent event) {
-    UUID id = event.getPlayer().getUniqueId();
-    strikes.remove(id);
-    Scheduler.Task t = pendingRestoreTasks.remove(id);
-    if (t != null) {
-      t.cancel();
-    }
-    restoreElytraDurability(event.getPlayer(), id);
+    strikes.remove(event.getPlayer().getUniqueId());
+    endTempBreak(event.getPlayer());
+  }
+
+  @EventHandler(priority = EventPriority.LOWEST)
+  public void onDeath(PlayerDeathEvent event) {
+    event.getDrops().forEach(this::repair);
+    endTempBreak(event.getPlayer());
+  }
+
+  /** After a crash the repair never ran. */
+  @EventHandler(priority = EventPriority.MONITOR)
+  public void onJoin(PlayerJoinEvent event) {
+    endTempBreak(event.getPlayer());
+  }
+
+  /** The broken elytra was dropped or stored during the penalty and comes back after it. */
+  @EventHandler(priority = EventPriority.MONITOR)
+  public void onSlotChange(PlayerInventorySlotChangeEvent event) {
+    if (event.getNewItemStack().getType() != Material.ELYTRA || savedDamage(event.getNewItemStack()) == null) return;
+    Player player = event.getPlayer();
+    if (pendingRestoreTasks.containsKey(player.getUniqueId())) return;
+    Scheduler.runEntityTaskLater(player, () -> {
+      if (!pendingRestoreTasks.containsKey(player.getUniqueId())) endTempBreak(player);
+    }, 1L);
   }
 
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -133,9 +160,11 @@ public final class ElytraCombatAbuseListener implements Listener {
     handleStrike(player);
   }
 
-  @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+  // Clicks in the air arrive already "cancelled", so look at the item result instead
+  @EventHandler(priority = EventPriority.HIGH)
   public void onFireworkBoost(PlayerInteractEvent event) {
-    if (!isFeatureEnabled()) return;
+    if (!isFeatureEnabled() || event.useItemInHand() == Event.Result.DENY) return;
+    if (UseCooldowns.clicksBlockNotItem(event)) return;
     Action action = event.getAction();
     if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) return;
 
@@ -191,6 +220,7 @@ public final class ElytraCombatAbuseListener implements Listener {
     if (fullInventoryAction() == FullInventoryAction.DROP) {
       cancelPendingRestore(player.getUniqueId());
       ItemStack drop = chest.clone();
+      repair(drop);
       inv.setChestplate(null);
       player.getWorld().dropItemNaturally(player.getLocation(), drop);
       player.updateInventory();
@@ -198,35 +228,23 @@ public final class ElytraCombatAbuseListener implements Listener {
       return;
     }
 
-    int savedDamage = readDamage(chest);
-    int maxDmg = Material.ELYTRA.getMaxDurability();
-    if (!setDamage(chest, maxDmg)) {
+    if (!breakForNow(chest)) {
       return;
     }
-    inv.setChestplate(chest);
-    player.updateInventory();
-
-    cancelPendingRestore(player.getUniqueId());
-    pendingSavedDamage.put(player.getUniqueId(), savedDamage);
-
+    pendingRestoreTasks.computeIfPresent(player.getUniqueId(), (id, old) -> {
+      old.cancel();
+      return old;
+    });
     int seconds = tempBreakSeconds();
     long delayTicks = Math.max(1L, seconds * 20L);
 
     Map<String, String> ph = Map.of("seconds", String.valueOf(seconds));
     sendPenaltyMessage(player, "elytra_temp_broken_combat_abuse", ph);
 
-    Scheduler.Task task = Scheduler.runEntityTaskLater(player, () -> {
-      UUID uuid = player.getUniqueId();
-      Player online = plugin.getServer().getPlayer(uuid);
-      if (online != null && online.isOnline()) {
-        restoreElytraDurability(online, uuid);
-      } else {
-        pendingSavedDamage.remove(uuid);
-      }
-      pendingRestoreTasks.remove(uuid);
-    }, delayTicks);
-
-    pendingRestoreTasks.put(player.getUniqueId(), task);
+    pendingRestoreTasks.put(player.getUniqueId(),
+        Scheduler.runEntityTaskLater(player, () -> endTempBreak(player), delayTicks));
+    inv.setChestplate(chest);
+    player.updateInventory();
   }
 
   private boolean tryMoveElytraToInventory(Player player, PlayerInventory inv, ItemStack elytraOnChest) {
@@ -242,18 +260,16 @@ public final class ElytraCombatAbuseListener implements Listener {
     return true;
   }
 
-  private void restoreElytraDurability(Player player, UUID uuid) {
-    Integer saved = pendingSavedDamage.remove(uuid);
-    if (saved == null) return;
-
-    if (player == null || !player.isOnline()) return;
-
-    ItemStack chest = player.getInventory().getChestplate();
-    if (chest == null || chest.getType() != Material.ELYTRA) return;
-
-    if (!setDamage(chest, saved)) return;
-    player.getInventory().setChestplate(chest);
-    player.updateInventory();
+  /** Repairs every elytra this player holds that was only broken for a while. */
+  private void endTempBreak(Player player) {
+    cancelPendingRestore(player.getUniqueId());
+    PlayerInventory inv = player.getInventory();
+    for (int i = 0; i < inv.getSize(); i++) {
+      ItemStack item = inv.getItem(i);
+      if (repair(item)) inv.setItem(i, item);
+    }
+    ItemStack cursor = player.getItemOnCursor();
+    if (repair(cursor)) player.setItemOnCursor(cursor);
   }
 
   private void cancelPendingRestore(UUID uuid) {
@@ -261,24 +277,29 @@ public final class ElytraCombatAbuseListener implements Listener {
     if (t != null) {
       t.cancel();
     }
-    pendingSavedDamage.remove(uuid);
   }
 
-  private static int readDamage(ItemStack stack) {
-    ItemMeta meta = stack.getItemMeta();
-    if (meta instanceof Damageable d) {
-      return d.getDamage();
-    }
-    return 0;
+  private Integer savedDamage(ItemStack item) {
+    return item == null || item.getType() != Material.ELYTRA || !item.hasItemMeta() ? null
+        : item.getItemMeta().getPersistentDataContainer().get(savedDamageKey, PersistentDataType.INTEGER);
   }
 
-  private static boolean setDamage(ItemStack stack, int damage) {
-    ItemMeta meta = stack.getItemMeta();
-    if (!(meta instanceof Damageable d)) {
-      return false;
+  private boolean breakForNow(ItemStack elytra) {
+    if (!(elytra.getItemMeta() instanceof Damageable meta)) return false;
+    if (savedDamage(elytra) == null) {
+      meta.getPersistentDataContainer().set(savedDamageKey, PersistentDataType.INTEGER, meta.getDamage());
     }
-    d.setDamage(Math.max(0, damage));
-    stack.setItemMeta(meta);
+    meta.setDamage(Material.ELYTRA.getMaxDurability());
+    elytra.setItemMeta(meta);
+    return true;
+  }
+
+  private boolean repair(ItemStack item) {
+    Integer damage = savedDamage(item);
+    if (damage == null || !(item.getItemMeta() instanceof Damageable meta)) return false;
+    meta.getPersistentDataContainer().remove(savedDamageKey);
+    meta.setDamage(damage);
+    item.setItemMeta(meta);
     return true;
   }
 
@@ -296,11 +317,6 @@ public final class ElytraCombatAbuseListener implements Listener {
 
   private void sendPenaltyMessage(Player player, String key, Map<String, String> placeholders) {
     if (player == null) return;
-    plugin.getMessageService().sendMessage(player, key, placeholders);
-  }
-
-  private void sendRestrictionActionBar(Player player, String key, Map<String, String> placeholders) {
-    if (player == null || key == null) return;
     plugin.getMessageService().sendMessage(player, key, placeholders);
   }
 

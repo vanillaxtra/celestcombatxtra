@@ -3,11 +3,9 @@ package com.shyamstudio.celestcombatXtra.commands.subcommands;
 import org.bukkit.command.CommandSender;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
-import com.shyamstudio.celestcombatXtra.CelestCombatXtra;
 import com.shyamstudio.celestcombatXtra.commands.BaseCommand;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -23,45 +21,14 @@ public class ReloadCommand extends BaseCommand {
             return true;
         }
 
-        Map<String, String> placeholders = new HashMap<>();
-
-        plugin.reload();
-
-        // Reload config
-        plugin.reloadConfig();
-        plugin.getLanguageManager().reloadLanguages();
-        plugin.refreshTimeCache();
-
-        if (plugin.getWorldGuardHook() != null) {
-            plugin.getWorldGuardHook().reloadConfig();
+        List<String> skippedReserved = plugin.reloadEverything();
+        if (!skippedReserved.isEmpty()) {
+            messageService.sendMessage(sender, "config_reload_skipped_reserved_cooldown_items",
+                    Map.of("materials", String.join(", ", skippedReserved)));
         }
-        if (plugin.getGriefPreventionHook() != null) {
-            plugin.getGriefPreventionHook().reloadConfig();
-        }
-
-        // Reload combat manager configuration
-        plugin.getCombatManager().reloadConfig();
-        plugin.getKillRewardManager().loadConfig();
-        plugin.getNewbieProtectionManager().reloadConfig();
-        plugin.getCombatListeners().reload();
-        if (plugin.getPoiManager() != null) {
-            plugin.getPoiManager().reloadFromConfig();
-            plugin.getPoiManager().rescanOnlinePlayers();
-        }
-
-        if (plugin instanceof CelestCombatXtra xtra) {
-            List<String> skippedReserved = xtra.reloadPhase1Listeners();
-            if (!skippedReserved.isEmpty()) {
-                Map<String, String> skipPh = new HashMap<>();
-                skipPh.put("materials", String.join(", ", skippedReserved));
-                messageService.sendMessage(sender, "config_reload_skipped_reserved_cooldown_items", skipPh);
-            }
-        }
-
-        messageService.clearKeyExistsCache();
 
         // Send success message
-        messageService.sendMessage(sender, "config_reloaded", placeholders);
+        messageService.sendMessage(sender, "config_reloaded");
 
         return true;
     }

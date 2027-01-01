@@ -149,33 +149,11 @@ public class ConfigCommand extends BaseCommand {
     }
 
     private void reloadAllSystems(CommandSender sender) {
-        plugin.reload();
-        plugin.reloadConfig();
-        plugin.getLanguageManager().reloadLanguages();
-        plugin.refreshTimeCache();
-
-        if (plugin.getWorldGuardHook() != null) {
-            plugin.getWorldGuardHook().reloadConfig();
+        List<String> skippedReserved = plugin.reloadEverything();
+        if (!skippedReserved.isEmpty() && sender != null) {
+            messageService.sendMessage(sender, "config_reload_skipped_reserved_cooldown_items",
+                    Map.of("materials", String.join(", ", skippedReserved)));
         }
-        if (plugin.getGriefPreventionHook() != null) {
-            plugin.getGriefPreventionHook().reloadConfig();
-        }
-
-        plugin.getCombatManager().reloadConfig();
-        plugin.getKillRewardManager().loadConfig();
-        plugin.getNewbieProtectionManager().reloadConfig();
-        plugin.getCombatListeners().reload();
-
-        if (plugin instanceof CelestCombatXtra xtra) {
-            List<String> skippedReserved = xtra.reloadPhase1Listeners();
-            if (!skippedReserved.isEmpty() && sender != null) {
-                Map<String, String> skipPh = new HashMap<>();
-                skipPh.put("materials", String.join(", ", skippedReserved));
-                messageService.sendMessage(sender, "config_reload_skipped_reserved_cooldown_items", skipPh);
-            }
-        }
-
-        messageService.clearKeyExistsCache();
     }
 
     private ResolveResult resolvePath(FileConfiguration config, List<String> tokens) {

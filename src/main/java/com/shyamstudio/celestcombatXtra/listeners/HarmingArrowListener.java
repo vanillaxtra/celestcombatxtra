@@ -25,7 +25,6 @@ import io.papermc.paper.event.entity.EntityLoadCrossbowEvent;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
 import java.lang.reflect.Method;
-import java.util.Collection;
 import java.util.List;
 
 /**
@@ -211,38 +210,8 @@ public final class HarmingArrowListener implements Listener {
   }
 
   private boolean isHarmingThrownPotion(ThrownPotion potion) {
-    if (potion == null) return false;
-
-    try {
-      // Best-effort reflection to detect instant damage potions across server versions.
-      try {
-        Method potionTypeMethod = potion.getClass().getMethod("getPotionType");
-        Object potionTypeObj = potionTypeMethod.invoke(potion);
-        return potionTypeObj != null && potionTypeObj.toString().equalsIgnoreCase("INSTANT_DAMAGE");
-      } catch (NoSuchMethodException ignored) {
-        // continue to fallback below
-      }
-
-      Method effectsMethod = potion.getClass().getMethod("getEffects");
-      Object effectsObj = effectsMethod.invoke(potion);
-      if (effectsObj instanceof Collection<?> effects) {
-        for (Object eff : effects) {
-          try {
-            Method getType = eff.getClass().getMethod("getType");
-            Object type = getType.invoke(eff);
-            if (type != null && type.toString().equalsIgnoreCase("INSTANT_DAMAGE")) {
-              return true;
-            }
-          } catch (Exception ignored) {
-            // ignore this effect
-          }
-        }
-      }
-    } catch (Exception ignored) {
-      return false;
-    }
-
-    return false;
+    return isHarmingPotionItem(potion.getItem())
+        || potion.getEffects().stream().anyMatch(effect -> effect.getType().equals(PotionEffectType.INSTANT_DAMAGE));
   }
 
   private boolean isHarmingArrowProjectile(AbstractArrow arrow) {

@@ -7,7 +7,6 @@ import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 
 import com.shyamstudio.celestcombatXtra.CelestCombatPro;
 import com.shyamstudio.celestcombatXtra.api.CelestCombatAPI;
@@ -34,9 +33,11 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
 
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -69,6 +70,7 @@ public class CombatListeners implements Listener {
     private MessageService messageService;
 
     private final Map<UUID, Boolean> playerLoggedOutInCombat = new ConcurrentHashMap<>();
+    private final Set<UUID> exemptKicks = ConcurrentHashMap.newKeySet();
     // Add a map to track the last damage source for each player
     private final Map<UUID, UUID> lastDamageSource = new ConcurrentHashMap<>();
     // Add a map to cleanup stale damage records
@@ -86,19 +88,6 @@ public class CombatListeners implements Listener {
         this.killRewardManager = plugin.getKillRewardManager();
         this.deathAnimationManager = plugin.getDeathAnimationManager();
         this.messageService = plugin.getMessageService();
-    }
-
-    /**
-     * Reload all manager references to apply configuration changes
-     */
-    public void reload() {
-        this.combatManager = plugin.getCombatManager();
-        this.newbieProtectionManager = plugin.getNewbieProtectionManager();
-        this.killRewardManager = plugin.getKillRewardManager();
-        this.deathAnimationManager = plugin.getDeathAnimationManager();
-        this.messageService = plugin.getMessageService();
-
-        plugin.debug("CombatListeners managers reloaded successfully");
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -348,6 +337,11 @@ public class CombatListeners implements Listener {
             }
         }
 
+        // Hurting yourself is not a fight (own arrow, own potion)
+        if (victim.equals(attacker)) {
+            return;
+        }
+
         // Handle newbie protection checks
         // Check if victim has newbie protection from PvP
         if (attacker != null && newbieProtectionManager.shouldProtectFromPvP() &&
@@ -428,7 +422,12 @@ public class CombatListeners implements Listener {
         // Handle newbie protection cleanup
         newbieProtectionManager.handlePlayerQuit(player);
 
-        if (CelestCombatAPI.getCombatAPI().isInCombat(player)) {
+        boolean exempt = exemptKicks.remove(player.getUniqueId());
+        if (exempt && CelestCombatAPI.getCombatAPI().isInCombat(player)) {
+            CelestCombatAPI.getCombatAPI().handlePlayerCombatExit(player);
+            CelestCombatAPI.getCombatAPI().removeFromCombatSilently(player);
+            playerLoggedOutInCombat.put(player.getUniqueId(), false);
+        } else if (CelestCombatAPI.getCombatAPI().isInCombat(player)) {
             playerLoggedOutInCombat.put(player.getUniqueId(), true);
 
             // end combat for opponents who have no other online fighters left
@@ -442,40 +441,22 @@ public class CombatListeners implements Listener {
         }
     }
 
-    // Add a listener for PlayerKickEvent to track admin kicks
-    @EventHandler(priority = EventPriority.MONITOR)
+    /** Kicks a player can cause themself (spam, second login, timeout, ...) are not on this list, so they still count. */
+    private static final Set<PlayerKickEvent.Cause> STAFF_KICKS = EnumSet.of(
+            PlayerKickEvent.Cause.PLUGIN, PlayerKickEvent.Cause.KICK_COMMAND, PlayerKickEvent.Cause.BANNED,
+            PlayerKickEvent.Cause.IP_BANNED, PlayerKickEvent.Cause.WHITELIST,
+            PlayerKickEvent.Cause.RESTART_COMMAND, PlayerKickEvent.Cause.UNKNOWN);
+
+    // Only decides whether the quit that follows is exempt; the quit handler does the punishing.
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerKick(PlayerKickEvent event) {
-        Player player = event.getPlayer();
-
-        // Handle newbie protection cleanup
-        newbieProtectionManager.handlePlayerQuit(player);
-
-        if (CelestCombatAPI.getCombatAPI().isInCombat(player)) {
-            // Check if exempt_admin_kick is enabled and this was an admin kick
-            if (plugin.getConfig().getBoolean("combat.exempt_admin_kick", true)) {
-                CelestCombatAPI.getCombatAPI().handlePlayerCombatExit(player);
-                CelestCombatAPI.getCombatAPI().removeFromCombatSilently(player);
-            } else {
-                // Regular kick, treat as combat logout
-                Player opponent = CelestCombatAPI.getCombatAPI().getCombatOpponent(player);
-                playerLoggedOutInCombat.put(player.getUniqueId(), true);
-
-                CelestCombatAPI.getCombatAPI().handlePlayerCombatExit(player);
-                CelestCombatAPI.getCombatAPI().punishCombatLogout(player);
-
-                if (opponent != null && opponent.isOnline()) {
-                    killRewardManager.giveKillReward(opponent, player);
-                    deathAnimationManager.performDeathAnimation(player, opponent);
-                } else {
-                    deathAnimationManager.performDeathAnimation(player, null);
-                }
-
-                CelestCombatAPI.getCombatAPI().removeFromCombatSilently(player);
-            }
+        if (STAFF_KICKS.contains(event.getCause())
+                && plugin.getConfig().getBoolean("combat.exempt_admin_kick", true)) {
+            exemptKicks.add(event.getPlayer().getUniqueId());
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player victim = event.getEntity();
         Player killer = victim.getKiller();
@@ -501,17 +482,13 @@ public class CombatListeners implements Listener {
             // Always remove victim from combat
             CelestCombatAPI.getCombatAPI().removeFromCombat(victim);
 
-            // Killer can only be put out of combat if they have full diamond armor
-            if (hasFullDiamondArmor(killer)) {
-                CelestCombatAPI.getCombatAPI().removeFromCombat(killer);
-            }
         }
         // If player died by other causes but was in combat
         else if (CelestCombatAPI.getCombatAPI().isInCombat(victim)) {
             Player opponent = CelestCombatAPI.getCombatAPI().getCombatOpponent(victim);
 
             // Check if we have an opponent or a recent damage source
-            if (opponent != null && opponent.isOnline()) {
+            if (opponent != null && opponent.isOnline() && !opponent.equals(victim)) {
                 // Give rewards to the combat opponent
                 creditKill(opponent, victim);
                 deathAnimationManager.performDeathAnimation(victim, opponent);
@@ -609,28 +586,6 @@ public class CombatListeners implements Listener {
         if (event.isFlying() && CelestCombatAPI.getCombatAPI().shouldDisableFlight(player)) {
             event.setCancelled(true);
         }
-    }
-
-    /**
-     * Checks if the player has full diamond armor (helmet, chestplate, leggings, boots).
-     * Only players with full diamond armor can be put out of combat when they get a kill.
-     */
-    private boolean hasFullDiamondArmor(Player player) {
-        if (player == null) return false;
-
-        return isDiamondPiece(player.getInventory().getHelmet()) &&
-                isDiamondPiece(player.getInventory().getChestplate()) &&
-                isDiamondPiece(player.getInventory().getLeggings()) &&
-                isDiamondPiece(player.getInventory().getBoots());
-    }
-
-    private boolean isDiamondPiece(ItemStack item) {
-        if (item == null || item.getType() == Material.AIR) return false;
-
-        return switch (item.getType()) {
-            case DIAMOND_HELMET, DIAMOND_CHESTPLATE, DIAMOND_LEGGINGS, DIAMOND_BOOTS -> true;
-            default -> false;
-        };
     }
 
     // Method to clean up any lingering data when the plugin disables

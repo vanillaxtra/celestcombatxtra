@@ -58,7 +58,7 @@ combat:
     - "buy"
     - "sell"
     - "ah"
-  # Staff & Console kick/ban does not trigger combat-log death punishment. If you dont want banning / kicking to kill the player if they are in combat set this to false.
+  # Staff & Console kick/ban does not trigger combat-log death punishment (spam, second login and timeout kicks still do). If you dont want banning / kicking to kill the player if they are in combat set this to false.
   exempt_admin_kick: true
   # Drop full inventory at logout location when punished for combat logging
   drop_inventory: true
@@ -110,7 +110,7 @@ item_restrictions:
   # Master switch for disabled items and generic cooldown entries below
   enabled: false
   disabled_items:
-    # Block use while tagged - not pearl, trident, wind charge, elytra, mace, or spears as you can config those below
+    # Block use while tagged (eating, throwing, shooting, placing, totems) - not pearl, trident, wind charge, elytra, mace, or spears as you can config those below
     items: []
   cooldowned_items:
     entries:

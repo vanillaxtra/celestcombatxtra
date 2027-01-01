@@ -119,7 +119,7 @@ Main command: `/celestcombat-xtra`. Aliases: `/ccx`, `/combat`, `/celestcombat`.
 | `/ccx removeTag world <world>` | Take everyone in a world out of combat |
 | `/ccx removeTag all` | Take everyone out of combat |
 | `/ccx killReward clear [player]` | Clear kill reward cooldowns |
-| `/ccx newbieProtection add/remove/check <player>` | Manage new player protection |
+| `/ccx newbieProtection give/remove/check <player>` | Manage new player protection |
 
 <details>
 <summary><b>Permissions</b></summary>

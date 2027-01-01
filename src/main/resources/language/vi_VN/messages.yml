@@ -271,6 +271,11 @@ newbie_protection_actionbar:
 # ------------------------------------------------------
 # Safe zone messages for third-party protection plugins
 # ------------------------------------------------------
+# Used instead of the "please wait" messages while a combat zone keeps the player in combat
+combat_leave_zone_first:
+  message: "&cBạn không thể vào đó khi đang giao tranh! &#F39C12Hãy rời &#FFFFFF%poi_name% &#F39C12trước."
+  sound: block.note_block.pling
+
 combat_no_safezone_entry:
   message: "&cKhông thể vào khu an toàn khi đang combat! &#F39C12Vui lòng chờ &#FFFFFF%time% &#F39C12giây."
   sound: block.note_block.pling
@@ -571,3 +576,6 @@ config_set_success:
 config_reload_success:
   message: "&#4CAF50Đã reload config thành công sau khi cập nhật."
   sound: entity.player.levelup
+
+config_validate_ok:
+  message: "&#4CAF50Không tìm thấy lỗi cấu hình nào. Chạy &f/ccx validate &7sau khi đổi thế giới hoặc plugin liên kết."

@@ -28,6 +28,16 @@ public final class PoiCombatListener implements Listener {
 
   public PoiCombatListener(CelestCombatPro plugin) {
     this.plugin = plugin;
+    // Catches what the throttled move event misses: stopping right at the edge, riding in, respawning inside
+    Scheduler.runTaskTimer(() -> {
+      PoiManager manager = poiManager();
+      if (manager == null || !manager.isEnabled()) {
+        return;
+      }
+      for (Player player : plugin.getServer().getOnlinePlayers()) {
+        Scheduler.runEntityTask(player, () -> manager.updatePlayerLocation(player));
+      }
+    }, 20L, 20L);
   }
 
   private PoiManager poiManager() {

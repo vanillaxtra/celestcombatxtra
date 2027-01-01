@@ -103,13 +103,6 @@ public final class ItemLimiterListener implements Listener {
     return player.isOp() ? !s.opBypasses() : !player.hasPermission(s.bypassPermission());
   }
 
-  /** Returns true if the player is already at the limit for this material. */
-  public boolean wouldExceedLimit(Player player, Material material, int addAmount) {
-    if (player == null || material == null || addAmount <= 0 || !applies(player)) return false;
-    Limit limit = limits.of(material);
-    return limit != null && room(player, limit) == 0;
-  }
-
   // ---- keeping items out ----
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

@@ -20,6 +20,8 @@ public final class PoiCommandRules {
       return false;
     }
     String cmd = command.toLowerCase(Locale.ROOT);
+    // "/essentials:home" runs the same command as "/home"
+    String bare = cmd.substring(cmd.indexOf(':') + 1);
 
     String mode = config.getString("combat.command_block_mode", "blacklist");
     if (poi != null && poi.commandBlockMode() != null && !poi.commandBlockMode().isBlank()) {
@@ -29,25 +31,25 @@ public final class PoiCommandRules {
 
     boolean block;
     if ("blacklist".equals(mode)) {
-      block = matchesAny(cmd, config.getStringList("combat.blocked_commands"));
+      block = matchesAny(cmd, bare, config.getStringList("combat.blocked_commands"));
     } else {
-      block = !matchesAny(cmd, config.getStringList("combat.allowed_commands"));
+      block = !matchesAny(cmd, bare, config.getStringList("combat.allowed_commands"));
     }
 
     if (poi == null) {
       return block;
     }
 
-    if (matchesAny(cmd, poi.unblockedCommands())) {
+    if (matchesAny(cmd, bare, poi.unblockedCommands())) {
       block = false;
     }
-    if (matchesAny(cmd, poi.blockedCommands())) {
+    if (matchesAny(cmd, bare, poi.blockedCommands())) {
       block = true;
     }
     return block;
   }
 
-  private static boolean matchesAny(String command, List<String> patterns) {
+  private static boolean matchesAny(String command, String bare, List<String> patterns) {
     if (patterns == null || patterns.isEmpty()) {
       return false;
     }
@@ -58,10 +60,10 @@ public final class PoiCommandRules {
       String p = pattern.toLowerCase(Locale.ROOT).trim();
       if (p.endsWith("*")) {
         String prefix = p.substring(0, p.length() - 1);
-        if (command.startsWith(prefix)) {
+        if (command.startsWith(prefix) || bare.startsWith(prefix)) {
           return true;
         }
-      } else if (command.equals(p)) {
+      } else if (command.equals(p) || bare.equals(p)) {
         return true;
       }
     }

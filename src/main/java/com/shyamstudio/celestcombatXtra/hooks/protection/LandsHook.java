@@ -43,6 +43,8 @@ public class LandsHook extends ClaimProtectionHook {
                 blockEveryone = true;
                 break;
             case "TRUSTED":
+            // GriefPrevention levels; BUILD is the config default. Lands only knows trusted or not.
+            case "MANAGE", "ACCESS", "EDIT", "BUILD", "CONTAINER":
                 blockEveryone = false;
                 break;
             default:
